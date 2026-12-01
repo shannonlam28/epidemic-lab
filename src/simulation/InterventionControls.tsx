@@ -3,12 +3,13 @@ import type { Interventions } from './engine'
 
 type Proportion = Exclude<keyof Interventions, 'isolationDelayDays'>
 
-export function InterventionControls({ settings, onChange }: {
+export function InterventionControls({ settings, onChange, idPrefix = '' }: {
+  idPrefix?: string
   settings: Interventions
   onChange: (settings: Partial<Interventions>) => void
 }) {
   function proportion(key: Proportion, label: string, explanation: string) {
-    return <SettingSlider id={key} label={label} explanation={explanation} unit="%"
+    return <SettingSlider id={idPrefix + key} label={label} explanation={explanation} unit="%"
       value={Math.round(settings[key] * 100)} onChange={(percent) => onChange({ [key]: percent / 100 })} />
   }
 
@@ -36,7 +37,7 @@ export function InterventionControls({ settings, onChange }: {
         <h3>Isolation</h3>
         {proportion('detectionProbability', 'Detection and isolation',
           'Chance an infectious person is detected. Once isolated, they make zero effective contacts until recovery.')}
-        <SettingSlider id="isolationDelayDays" label="Delay after infection" unit=" days"
+        <SettingSlider id={idPrefix + 'isolationDelayDays'} label="Delay after infection" unit=" days"
           min={0} max={21} step={0.5} value={settings.isolationDelayDays}
           explanation="Time from infection to isolation for a detected case."
           onChange={(isolationDelayDays) => onChange({ isolationDelayDays })} />

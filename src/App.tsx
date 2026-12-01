@@ -6,6 +6,7 @@ import { PopulationCanvas } from './simulation/PopulationCanvas'
 import { DEFAULT_INTERVENTIONS, STEPS_PER_DAY, type SimulationConfig } from './simulation/engine'
 import { useSimulation } from './simulation/useSimulation'
 
+const ExperimentLab = lazy(() => import('./experiments/ExperimentLab'))
 const CompareWorkspace = lazy(() => import('./scenarios/CompareWorkspace'))
 const OutbreakReadout = lazy(() => import('./simulation/OutbreakReadout'))
 
@@ -96,6 +97,7 @@ export function App() {
           <nav aria-label="Main navigation" className="flex gap-5">
             <a href="#workspace">Workspace</a>
             <a href="#compare">Compare</a>
+            <a href="#experiment">Experiment Lab</a>
             <a href="#model">Model</a>
           </nav>
         </div>
@@ -219,6 +221,10 @@ export function App() {
           <CompareWorkspace scenarios={library.scenarios} baseline={baseline} intervention={intervention}
             onSelect={(role, id) => setSelection({ ...selection, [role]: id })}
             onLoad={loadSavedRun} onDelete={removeSavedRun} message={library.message} error={library.error} />
+        </Suspense>
+
+        <Suspense fallback={<section id="experiment" className="compare-workspace" role="status">Loading Experiment Lab…</section>}>
+          <ExperimentLab defaults={defaults} current={setup} scenarios={library.scenarios} />
         </Suspense>
 
         <section id="model" className="model" aria-labelledby="model-title">

@@ -184,6 +184,12 @@ export class Simulation {
     this.tick = nextTick
   }
 
+  populationCounts(): Snapshot['counts'] {
+    const counts = { susceptible: 0, infectious: 0, recovered: 0 }
+    for (const { health } of this.agents) counts[health]++
+    return counts
+  }
+
   snapshot(): Snapshot {
     const counts = { susceptible: 0, infectious: 0, recovered: 0 }
     const interventionCounts = { vaccinated: 0, breakthroughs: 0, isolated: 0 }
