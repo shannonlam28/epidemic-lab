@@ -49,6 +49,13 @@ export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
         context.fillStyle = colors[agent.health]
         context.arc(x, y, agent.health === 'infectious' ? 3.8 : 2.7, 0, Math.PI * 2)
         context.fill()
+        if (agent.vaccinated) {
+          context.beginPath()
+          context.strokeStyle = '#c4a1ff'
+          context.lineWidth = 1.5
+          context.arc(x, y, 5.8, 0, Math.PI * 2)
+          context.stroke()
+        }
       }
     }
 
@@ -60,5 +67,5 @@ export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
   }, [])
 
   return <canvas ref={canvasRef} role="img"
-    aria-label="Moving population. Blue is susceptible, red is infectious, and green is recovered." />
+    aria-label="Moving population. Blue is susceptible, red is infectious, and green is recovered. Purple rings indicate vaccination." />
 }

@@ -4,12 +4,31 @@ const MOVEMENT_PER_STEP = 72 / STEPS_PER_DAY
 
 export type Health = 'susceptible' | 'infectious' | 'recovered'
 
+export interface Interventions {
+  vaccinationCoverage: number
+  vaccineEffectiveness: number
+  contactReduction: number
+  maskingReduction: number
+  detectionProbability: number
+  isolationDelayDays: number
+}
+
+export const DEFAULT_INTERVENTIONS: Readonly<Interventions> = {
+  vaccinationCoverage: 0,
+  vaccineEffectiveness: 0,
+  contactReduction: 0,
+  maskingReduction: 0,
+  detectionProbability: 0,
+  isolationDelayDays: 0,
+}
+
 export interface SimulationConfig {
   population: number
   initialInfectious: number
   transmissionProbability: number
   infectiousDays: number
   seed: number
+  interventions?: Partial<Interventions>
 }
 
 interface Agent {
@@ -19,12 +38,15 @@ interface Agent {
   vy: number
   health: Health
   recoveryTick: number
+  vaccinated: boolean
+  isolationTick: number
 }
 
 export interface Snapshot {
   readonly tick: number
   readonly counts: Readonly<Record<Health, number>>
-  readonly agents: readonly Readonly<Pick<Agent, 'x' | 'y' | 'health'>>[]
+  readonly agents: readonly Readonly<Pick<Agent, 'x' | 'y' | 'health' | 'vaccinated'> & { isolated: boolean }>[]
+  readonly interventionCounts: Readonly<{ vaccinated: number; breakthroughs: number; isolated: number }>
 }
 
 function seededRandom(seed: number) {
@@ -47,6 +69,10 @@ export class Simulation {
   private readonly random: () => number
   private readonly infectiousTicks: number
   private readonly probability: number
+  private readonly interventions: Interventions
+  private readonly isolationDelayTicks: number
+  private readonly contactRandom: () => number
+  private readonly detectionRandom: () => number
   private tick = 0
   private contacts = new Set<number>()
 
@@ -61,9 +87,23 @@ export class Simulation {
       throw new RangeError('Invalid simulation settings')
     }
 
+    const interventions = { ...DEFAULT_INTERVENTIONS, ...config.interventions }
+    const { isolationDelayDays, ...proportions } = interventions
+    const isolationDelayTicks = Math.round(isolationDelayDays * STEPS_PER_DAY)
+    if (Object.values(proportions).some((value) => !Number.isFinite(value) || value < 0 || value > 1) ||
+      !Number.isSafeInteger(isolationDelayTicks) || isolationDelayDays < 0) {
+      throw new RangeError('Invalid intervention settings')
+    }
+
     this.random = seededRandom(seed)
+    // Intervention draws must never consume baseline position or transmission draws.
+    const vaccinationRandom = seededRandom(seed ^ 0x9e3779b9)
+    this.contactRandom = seededRandom(seed ^ 0x85ebca6b)
+    this.detectionRandom = seededRandom(seed ^ 0xc2b2ae35)
+    this.interventions = interventions
+    this.isolationDelayTicks = isolationDelayTicks
     this.infectiousTicks = infectiousTicks
-    this.probability = transmissionProbability
+    this.probability = transmissionProbability * (1 - interventions.maskingReduction)
     this.agents = Array.from({ length: population }, (_, index) => {
       const heading = this.random() * 2 * Math.PI
       return {
@@ -73,8 +113,25 @@ export class Simulation {
         vy: Math.sin(heading) * MOVEMENT_PER_STEP,
         health: index < initialInfectious ? 'infectious' : 'susceptible',
         recoveryTick: infectiousTicks,
+        vaccinated: false,
+        isolationTick: index < initialInfectious ? this.scheduleIsolation(0) : Infinity,
       }
     })
+
+    // Select an exact rounded share without replacement from the initially susceptible group.
+    const eligible = Array.from({ length: population - initialInfectious }, (_, index) => index + initialInfectious)
+    const vaccinatedCount = Math.round(eligible.length * interventions.vaccinationCoverage)
+    for (let index = 0; index < vaccinatedCount; index++) {
+      const selected = index + Math.floor(vaccinationRandom() * (eligible.length - index))
+      this.agents[eligible[selected]].vaccinated = true
+      eligible[selected] = eligible[index]
+    }
+  }
+
+  private scheduleIsolation(infectionTick: number) {
+    const { detectionProbability } = this.interventions
+    if (this.isolationDelayTicks >= this.infectiousTicks || detectionProbability === 0) return Infinity
+    return this.detectionRandom() < detectionProbability ? infectionTick + this.isolationDelayTicks : Infinity
   }
 
   step(): void {
@@ -96,7 +153,8 @@ export class Simulation {
     const newInfections = new Set<number>()
     for (const sourceIndex of infectious) {
       const source = this.agents[sourceIndex]
-      for (const targetIndex of susceptible) {
+      const canContact = this.tick < source.isolationTick
+      for (const targetIndex of canContact ? susceptible : []) {
         const target = this.agents[targetIndex]
         const dx = source.x - target.x
         const dy = source.y - target.y
@@ -104,7 +162,13 @@ export class Simulation {
 
         const contact = sourceIndex * this.agents.length + targetIndex
         contacts.add(contact)
-        if (!this.contacts.has(contact) && this.random() < this.probability) {
+        if (this.contacts.has(contact)) continue
+        const { contactReduction, vaccineEffectiveness } = this.interventions
+        // Keep rejected encounters in contacts until separation, so they cannot retry next step.
+        if (contactReduction > 0 && this.contactRandom() < contactReduction) continue
+
+        const protection = target.vaccinated ? vaccineEffectiveness : 0
+        if (this.random() < this.probability * (1 - protection)) {
           newInfections.add(targetIndex)
         }
       }
@@ -113,6 +177,7 @@ export class Simulation {
     for (const index of newInfections) {
       this.agents[index].health = 'infectious'
       this.agents[index].recoveryTick = nextTick + this.infectiousTicks
+      this.agents[index].isolationTick = this.scheduleIsolation(nextTick)
     }
 
     this.contacts = contacts
@@ -121,10 +186,17 @@ export class Simulation {
 
   snapshot(): Snapshot {
     const counts = { susceptible: 0, infectious: 0, recovered: 0 }
-    const agents = this.agents.map(({ x, y, health }) => {
+    const interventionCounts = { vaccinated: 0, breakthroughs: 0, isolated: 0 }
+    const agents = this.agents.map(({ x, y, health, vaccinated, isolationTick }) => {
+      const isolated = health === 'infectious' && this.tick >= isolationTick
       counts[health]++
-      return { x, y, health }
+      if (isolated) interventionCounts.isolated++
+      if (vaccinated) {
+        interventionCounts.vaccinated++
+        if (health !== 'susceptible') interventionCounts.breakthroughs++
+      }
+      return { x, y, health, vaccinated, isolated }
     })
-    return { tick: this.tick, counts, agents }
+    return { tick: this.tick, counts, agents, interventionCounts }
   }
 }
