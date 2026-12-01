@@ -1,10 +1,12 @@
 import { lazy, Suspense, useState } from 'react'
+import { captureScenario, deleteScenario, MAX_NAME_LENGTH, readScenarios, storeScenario, type Scenario, type ScenarioRole } from './scenarios/scenarios'
 import { SettingSlider } from './SettingSlider'
 import { InterventionControls } from './simulation/InterventionControls'
 import { PopulationCanvas } from './simulation/PopulationCanvas'
 import { DEFAULT_INTERVENTIONS, STEPS_PER_DAY, type SimulationConfig } from './simulation/engine'
 import { useSimulation } from './simulation/useSimulation'
 
+const CompareWorkspace = lazy(() => import('./scenarios/CompareWorkspace'))
 const OutbreakReadout = lazy(() => import('./simulation/OutbreakReadout'))
 
 const defaults: SimulationConfig = {
@@ -15,13 +17,69 @@ const defaults: SimulationConfig = {
   seed: 42,
 }
 
+function savedRuns(): { scenarios: readonly Scenario[]; message: string; error: boolean } {
+  try {
+    return { scenarios: readScenarios(window.localStorage), message: '', error: false }
+  } catch {
+    return { scenarios: [], message: 'Saved scenarios could not be read from this browser.', error: true }
+  }
+}
+
 export function App() {
   const [setup, setSetup] = useState(defaults)
   const [seedText, setSeedText] = useState(String(defaults.seed))
+  const [library, setLibrary] = useState(savedRuns)
+  const [selection, setSelection] = useState<Partial<Record<ScenarioRole, string>>>({})
+  const [scenarioName, setScenarioName] = useState('')
+  const [scenarioRole, setScenarioRole] = useState<ScenarioRole>('baseline')
   const { snapshot, history, metrics, ended, hasOutbreak, running, setRunning, speed, setSpeed, reset } = useSimulation(defaults)
   const { counts, interventionCounts, tick } = snapshot
   const interventions = { ...DEFAULT_INTERVENTIONS, ...setup.interventions }
   const seedValid = /^\d+$/.test(seedText) && Number(seedText) <= 0xffffffff
+
+  function selectedRun(role: ScenarioRole) {
+    const id = selection[role]
+    return id === undefined ? [...library.scenarios].reverse().find((scenario) => scenario.role === role)
+      : library.scenarios.find((scenario) => scenario.id === id)
+  }
+
+  const baseline = selectedRun('baseline')
+  const selectedIntervention = selectedRun('intervention')
+  const intervention = selectedIntervention?.id === baseline?.id ? undefined : selectedIntervention
+
+  function saveCompletedRun() {
+    try {
+      const scenario = captureScenario(crypto.randomUUID(), scenarioName, scenarioRole, setup, { ended, history, metrics })
+      const scenarios = storeScenario(window.localStorage, scenario)
+      setLibrary({ scenarios, message: `Saved “${scenario.name}” as ${scenario.role}.`, error: false })
+      setSelection({ ...selection, [scenarioRole]: scenario.id })
+      setScenarioName('')
+      setScenarioRole('intervention')
+    } catch (error) {
+      const message = error instanceof Error && error.name === 'Error' ? error.message : 'Could not save this run in this browser.'
+      setLibrary({ ...library, message, error: true })
+    }
+  }
+
+  function loadSavedRun(scenario: Scenario) {
+    const copy = { ...scenario.settings, interventions: { ...scenario.settings.interventions } }
+    setSeedText(String(copy.seed))
+    updateSetup(copy)
+    window.location.hash = 'workspace'
+  }
+
+  function removeSavedRun(scenario: Scenario) {
+    try {
+      const scenarios = deleteScenario(window.localStorage, scenario.id)
+      setLibrary({ scenarios, message: `Deleted “${scenario.name}”.`, error: false })
+      setSelection({
+        baseline: baseline?.id === scenario.id ? '' : selection.baseline,
+        intervention: intervention?.id === scenario.id ? '' : selection.intervention,
+      })
+    } catch {
+      setLibrary({ ...library, message: 'Could not delete this scenario from browser storage.', error: true })
+    }
+  }
 
   function updateSetup(changes: Partial<SimulationConfig>) {
     const next = { ...setup, ...changes }
@@ -37,6 +95,7 @@ export function App() {
           <a className="brand" href="#workspace"><span aria-hidden="true">✳</span> Epidemic Lab</a>
           <nav aria-label="Main navigation" className="flex gap-5">
             <a href="#workspace">Workspace</a>
+            <a href="#compare">Compare</a>
             <a href="#model">Model</a>
           </nav>
         </div>
@@ -133,6 +192,34 @@ export function App() {
               interventions={interventionCounts} />
           </Suspense>
         </div>
+
+        <section className="save-run panel" aria-labelledby="save-run-title">
+          <div>
+            <h2 id="save-run-title">Save a scenario</h2>
+            <p>{ended ? 'Save this completed outbreak to compare it with another run.' : 'Finish an outbreak to save its settings and results.'}</p>
+          </div>
+          {ended && <form className="scenario-save-form" onSubmit={(event) => {
+            event.preventDefault()
+            saveCompletedRun()
+          }}>
+            <label>Scenario name<input required maxLength={MAX_NAME_LENGTH} value={scenarioName}
+              onChange={(event) => setScenarioName(event.currentTarget.value)} /></label>
+            <label>Save as<select value={scenarioRole}
+              onChange={(event) => setScenarioRole(event.currentTarget.value === 'baseline' ? 'baseline' : 'intervention')}>
+              <option value="baseline">Baseline</option><option value="intervention">Intervention</option>
+            </select></label>
+            <button className="primary" type="submit" disabled={!scenarioName.trim() || !seedValid}>Save scenario</button>
+          </form>}
+          {library.message && <p role={library.error ? 'alert' : 'status'} className={library.error ? 'scenario-error' : 'scenario-message'}>
+            {library.message} {!library.error && <a href="#compare">View scenarios</a>}
+          </p>}
+        </section>
+
+        <Suspense fallback={<section id="compare" className="compare-workspace" role="status">Loading Compare…</section>}>
+          <CompareWorkspace scenarios={library.scenarios} baseline={baseline} intervention={intervention}
+            onSelect={(role, id) => setSelection({ ...selection, [role]: id })}
+            onLoad={loadSavedRun} onDelete={removeSavedRun} message={library.message} error={library.error} />
+        </Suspense>
 
         <section id="model" className="model" aria-labelledby="model-title">
           <h2 id="model-title">Model &amp; assumptions</h2>
