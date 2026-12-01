@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { captureScenario, deleteScenario, MAX_NAME_LENGTH, readScenarios, storeScenario, type Scenario, type ScenarioRole } from './scenarios/scenarios'
 import { LearnWorkspace } from './learn/LearnWorkspace'
 import { lessonConfig, lessonExperiment, type GuidedRequest, type Lesson, type LessonRole } from './learn/content'
-import { emptyLesson, readProgress, saveProgress, type LessonProgress, type Progress } from './learn/progress'
+import { emptyLesson, lessonCompareIds, loadProgressSession, persistProgressSession, resetProgressSession, type LessonProgress, type ProgressSession } from './learn/progress'
 import type { ExperimentResult } from './experiments/runner'
 import { summarize } from './experiments/statistics'
 import { ModelPage } from './model/ModelPage'
@@ -11,6 +11,7 @@ import { SettingSlider } from './SettingSlider'
 import { InterventionControls } from './simulation/InterventionControls'
 import { PopulationCanvas } from './simulation/PopulationCanvas'
 import { DEFAULT_INTERVENTIONS, STEPS_PER_DAY, type SimulationConfig } from './simulation/engine'
+import { firstPeakDay } from './simulation/telemetry'
 import { useSimulation } from './simulation/useSimulation'
 
 const ExperimentLab = lazy(() => import('./experiments/ExperimentLab'))
@@ -33,9 +34,9 @@ function savedRuns(): { scenarios: readonly Scenario[]; message: string; error: 
   }
 }
 
-function loadLessonProgress(): { progress: Progress; error: boolean } {
-  try { return { progress: readProgress(window.localStorage), error: false } }
-  catch { return { progress: {}, error: true } }
+function loadLessonProgress(): ProgressSession {
+  try { return loadProgressSession(window.localStorage) }
+  catch { return { progress: {}, blocked: true, error: true } }
 }
 
 export function App() {
@@ -76,24 +77,30 @@ export function App() {
   const seedValid = /^\d+$/.test(seedText) && Number(seedText) <= 0xffffffff
 
   useEffect(() => {
-    try { saveProgress(window.localStorage, lessonProgress.progress) }
+    if (lessonProgress.blocked) return
+    try { persistProgressSession(window.localStorage, lessonProgress) }
     catch { setLessonProgress((current) => current.error ? current : { ...current, error: true }) }
-  }, [lessonProgress.progress])
+  }, [lessonProgress.blocked, lessonProgress.progress])
 
   const changeLesson = useCallback((id: string, update: (state: LessonProgress) => LessonProgress) => {
     setLessonProgress((current) => ({ ...current, progress: {
-      ...current.progress, [id]: update(current.progress[id] ?? emptyLesson),
+      ...current.progress, [id]: update(current.progress[id] ?? (id === 'crowding' ? { ...emptyLesson, crowdingRevision: 2 } : emptyLesson)),
     } }))
   }, [])
+
+  function resetUnreadableProgress() {
+    try { setLessonProgress(resetProgressSession(window.localStorage)) }
+    catch { setLessonProgress((current) => ({ ...current, error: true })) }
+  }
 
   useEffect(() => {
     if (!ended || !guidedRun || guidedRun.recorded) return
     const { lesson, role } = guidedRun
     setGuidedRun({ ...guidedRun, recorded: true })
     changeLesson(lesson.id, (state) => ({ ...state, results: { ...state.results, [role]: {
-      samples: 1, cumulative: metrics.cumulativeInfections, peak: metrics.peakInfections, percent: metrics.everInfectedPercent,
+      samples: 1, peakDay: firstPeakDay(history, metrics.peakInfections), cumulative: metrics.cumulativeInfections, peak: metrics.peakInfections, percent: metrics.everInfectedPercent,
     } } }))
-  }, [changeLesson, ended, guidedRun, metrics])
+  }, [changeLesson, ended, guidedRun, history, metrics])
 
   function guidedSimulation(lesson: Lesson, role: LessonRole) {
     const settings = lessonConfig(lesson, role)
@@ -129,11 +136,13 @@ export function App() {
       : library.scenarios.find((scenario) => scenario.id === id)
   }
 
+  const linkedPair = lessonCompareIds(lessonProgress.progress, route.detail)
+  const linkedBaseline = linkedPair?.baseline
+  const linkedIntervention = linkedPair?.intervention
   useEffect(() => {
     if (route.page !== 'compare' || !route.detail) return
-    const pair = lessonProgress.progress[route.detail]?.compareIds
-    setSelection({ baseline: pair?.baseline ?? '', intervention: pair?.intervention ?? '' })
-  }, [route.page, route.detail, lessonProgress.progress])
+    setSelection({ baseline: linkedBaseline ?? '', intervention: linkedIntervention ?? '' })
+  }, [route.page, route.detail, linkedBaseline, linkedIntervention])
 
   const baseline = selectedRun('baseline')
   const selectedIntervention = selectedRun('intervention')
@@ -237,12 +246,12 @@ export function App() {
               <div><dt><span className="isolated-marker" />Isolated (square)</dt><dd>{interventionCounts.isolated}</dd></div>
             </dl>
             <div className="playback">
-              <button className="primary" type="button" disabled={!seedValid || ended || !hasOutbreak}
-                onClick={() => setRunning(!running)}>{running ? 'Pause' : tick > 0 ? 'Resume' : 'Start'}</button>
+              {ended ? <span className="outbreak-ended">Run complete</span> : <button className="primary" type="button" disabled={!seedValid || !hasOutbreak}
+                onClick={() => setRunning(!running)}>{running ? 'Pause' : tick > 0 ? 'Resume' : 'Start'}</button>}
               <button type="button" onClick={() => {
                 setSeedText(String(setup.seed))
                 reset(setup)
-              }}>Reset</button>
+              }}>{ended ? 'Reset run' : 'Reset'}</button>
               <label className="speed">Speed
                 <select aria-describedby="speed-help" value={speed} onChange={(event) => setSpeed(Number(event.currentTarget.value))}>
                   <option value="0.5">0.5×</option>
@@ -339,7 +348,8 @@ export function App() {
         </div>
 
         {route.page === 'learn' && <LearnWorkspace selectedId={route.detail} progress={lessonProgress.progress}
-          storageError={lessonProgress.error} onProgress={(id, progress) => changeLesson(id, () => progress)}
+          storageError={lessonProgress.error} storageBlocked={lessonProgress.blocked} onResetProgress={resetUnreadableProgress}
+          onProgress={(id, progress) => changeLesson(id, () => progress)}
           onSimulate={guidedSimulation} onRepeat={guidedExperiment} pending={!!guidedRequest}
           onCompare={(id) => { window.location.hash = routeHref('compare', id) }} />}
 

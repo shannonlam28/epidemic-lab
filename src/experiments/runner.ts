@@ -31,6 +31,11 @@ export interface ExperimentResult {
   pairs: TrialPair[]
 }
 
+export function trialStatus(trial: Trial): 'no outbreak started' | 'completed' | 'incomplete' {
+  if (trial.observedDays === 0 && trial.cumulative === 0) return 'no outbreak started'
+  return trial.completed ? 'completed' : 'incomplete'
+}
+
 export function trialSeeds(masterSeed: number, count: number): number[] {
   return Array.from({ length: count }, (_, index) => {
     // Mix successive 32-bit values with invertible xor shifts and odd multipliers.

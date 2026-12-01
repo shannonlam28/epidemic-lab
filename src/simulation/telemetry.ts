@@ -6,6 +6,10 @@ export interface PopulationSample extends PopulationState {
   readonly day: number
 }
 
+export function firstPeakDay(history: readonly PopulationSample[], peak: number) {
+  return history.find((sample) => sample.counts.infectious === peak)?.day
+}
+
 export class OutbreakTelemetry {
   private readonly population: number
   private readonly changes: PopulationSample[]

@@ -1,5 +1,6 @@
+import { MeasuredChart } from '../MeasuredChart'
 import { useMemo, useState } from 'react'
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts'
 import type { ExperimentResult } from './runner'
 import { distribution, histogram, meanCurves } from './statistics'
 
@@ -47,7 +48,7 @@ export default function ExperimentCharts({ result }: { result: ExperimentResult 
       <figure>
         <h4>{cumulativeTitle} · Histogram</h4>
         <div className="experiment-plot">
-          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <MeasuredChart>
             <BarChart data={data.bins} barGap={-12} barSize={12}
               title="Number of trials by cumulative infection bin" margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
               <CartesianGrid vertical={false} stroke="#25354c" />
@@ -59,7 +60,7 @@ export default function ExperimentCharts({ result }: { result: ExperimentResult 
               <Bar dataKey="intervention" name="Intervention" fill={colors.intervention} fillOpacity={0.45}
                 stroke={colors.intervention} strokeDasharray="3 2" isAnimationActive={false} />
             </BarChart>
-          </ResponsiveContainer>
+          </MeasuredChart>
         </div>
         <figcaption>Each bar counts trials in a shared bin of {percent ? 'percent ever infected' : 'people ever infected'}.</figcaption>
       </figure>
@@ -89,7 +90,7 @@ export default function ExperimentCharts({ result }: { result: ExperimentResult 
       <figure>
         <h4>Mean active infections over time</h4>
         <div className="experiment-plot">
-          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <MeasuredChart>
             <ComposedChart data={data.curves} title="Mean active infections with 5th to 95th percentile bands"
               margin={{ top: 10, right: 18, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
@@ -108,7 +109,7 @@ export default function ExperimentCharts({ result }: { result: ExperimentResult 
               <Line dataKey="interventionMean" name="Intervention mean" stroke={colors.intervention} strokeWidth={2}
                 strokeDasharray="6 4" dot={data.curves.length === 1} isAnimationActive={false} />
             </ComposedChart>
-          </ResponsiveContainer>
+          </MeasuredChart>
         </div>
         <figcaption>Shading shows the 5th to 95th percentiles at each day. Completed trials contribute zero after their last recovery.</figcaption>
       </figure>

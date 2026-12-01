@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { routeHref } from '../navigation/routes'
 import { compareSettings } from '../scenarios/comparison'
-import { lessonConfig, lessonCopy, lessons, steps, type Lesson, type LessonOutcome, type LessonRole } from './content'
+import { lessonConfig, lessonCopy, lessonHypotheses, lessons, steps, type Lesson, type LessonOutcome, type LessonRole } from './content'
 import { advanceLesson, canAdvance, emptyLesson, visitStep, type LessonProgress, type Progress } from './progress'
 
 function ResultTable({ title, results, normalized }: {
@@ -8,6 +9,7 @@ function ResultTable({ title, results, normalized }: {
   results: Partial<Record<LessonRole, LessonOutcome>>
   normalized: boolean
 }) {
+  const showPeakDay = Object.values(results).some((result) => result.peakDay !== undefined)
   const format = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 })
   return (
     <div className="comparison-results learn-results">
@@ -16,11 +18,11 @@ function ResultTable({ title, results, normalized }: {
         <table>
           <thead><tr><th scope="col">Condition</th><th scope="col">Ever infected</th>
             {!normalized && <><th scope="col">Cumulative</th><th scope="col">Peak infectious</th></>}
-            <th scope="col">Runs</th>{Object.values(results).some((result) => result.range) && !normalized && <th scope="col">Cumulative range</th>}</tr></thead>
+            {showPeakDay && <th scope="col">Time to peak (days)</th>}<th scope="col">Runs</th>{Object.values(results).some((result) => result.range) && !normalized && <th scope="col">Cumulative range</th>}</tr></thead>
           <tbody>{Object.entries(results).map(([role, result]) =>
             <tr key={role}><th scope="row">{role === 'baseline' ? 'Reference' : 'Test'}</th><td>{format(result.percent)}%</td>
               {!normalized && <><td>{format(result.cumulative)}</td><td>{format(result.peak)}</td></>}
-              <td>{result.samples}{result.incomplete ? ` (${result.incomplete} incomplete)` : ''}</td>
+              {showPeakDay && <td>{result.peakDay === undefined ? '—' : format(result.peakDay)}</td>}<td>{result.samples}{result.incomplete ? ` (${result.incomplete} incomplete)` : ''}</td>
               {result.range && !normalized && <td>{result.range.map(format).join('–')}</td>}</tr>)}</tbody>
         </table>
       </div>
@@ -28,7 +30,7 @@ function ResultTable({ title, results, normalized }: {
   )
 }
 
-export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, onRepeat, onCompare, pending, storageError }: {
+export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, onRepeat, onCompare, pending, storageError, storageBlocked, onResetProgress }: {
   selectedId?: string
   progress: Progress
   onProgress: (id: string, progress: LessonProgress) => void
@@ -37,10 +39,13 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
   onCompare: (id: string) => void
   pending: boolean
   storageError: boolean
+  storageBlocked: boolean
+  onResetProgress: () => void
 }) {
   const lesson = lessons.find((item) => item.id === selectedId) ??
     lessons.find((item) => progress[item.id] && !progress[item.id].completed) ?? lessons[0]
   const { id } = lesson
+  const [confirmReset, setConfirmReset] = useState(false)
   const state = progress[id] ?? emptyLesson
   const baseline = lessonConfig(lesson, 'baseline')
   const intervention = lessonConfig(lesson, 'intervention')
@@ -55,7 +60,15 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
         <div><h1 id="learn-title">Learn</h1><p>Ask a question, test it in the lab, and record what the model shows.</p></div>
         <p>{lessons.filter((item) => progress[item.id]?.completed).length} of {lessons.length} completed</p>
       </div>
-      {storageError && <p role="alert">Lesson progress is available for this session. Browser storage could not be accessed.</p>}
+      {storageError && <p role="alert">{storageBlocked
+        ? 'Saved lesson progress could not be read. The stored value is preserved. New progress stays in this session until you reset.'
+        : 'Lesson progress could not be saved. Your changes are available in this session.'}</p>}
+      {storageBlocked && <div className="lesson-actions">
+        {confirmReset ? <>
+          <button type="button" onClick={onResetProgress}>Confirm reset of saved lesson progress</button>
+          <button type="button" onClick={() => setConfirmReset(false)}>Cancel</button>
+        </> : <button type="button" onClick={() => setConfirmReset(true)}>Reset saved lesson progress</button>}
+      </div>}
       <div className="panel lesson-panel">
         <label className="lesson-picker">Guided experiment
           <select value={id} onChange={(event) => window.location.hash = routeHref('learn', event.currentTarget.value)}>
@@ -65,6 +78,14 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           </select>
         </label>
         <div className="lesson-heading"><h3>{lesson.title}</h3><p>{lesson.objective}</p></div>
+        {state.previousCrowding && <details>
+          <summary>Results from the earlier crowding setup</summary>
+          <p>The earlier exercise used six initial infections in both communities. Your notes are preserved. Run the updated experiment to compare communities with the same initial infectious share.</p>
+          {Object.keys(state.previousCrowding.results).length > 0 &&
+            <ResultTable title="Earlier simulator runs" results={state.previousCrowding.results} normalized />}
+          {state.previousCrowding.repeated &&
+            <ResultTable title="Earlier repeated trials" results={state.previousCrowding.repeated} normalized />}
+        </details>}
         <ol className="lesson-steps" aria-label="Lesson steps">
           {steps.map((step, index) => <li key={step}>
             <button type="button" aria-current={state.step === index ? 'step' : undefined}
@@ -84,7 +105,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           {state.step === 1 && <>
             <h4>What do you predict?</h4><p>{lesson.question}</p>
             <div className="lesson-actions">
-              {(id === 'chance' ? lessonCopy.chanceHypotheses : lessonCopy.hypotheses).map((choice) =>
+              {lessonHypotheses(lesson).map((choice) =>
                 <button key={choice} type="button" aria-pressed={choice === state.hypothesis}
                   onClick={() => update({ hypothesis: choice })}>{choice}</button>)}
             </div>
@@ -103,6 +124,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             </div>
             {rows.filter(({ differs }) => differs).map((row) =>
               <p className="lesson-variable" key={row.label}>{row.label} <strong>{row.baseline} → {row.intervention}</strong></p>)}
+            {id === 'crowding' && <p>The field area stays constant. The initial infectious count rises from 6 to 10 so both populations start at the same infectious proportion. Compare the percentage ever infected.</p>}
             <details><summary>Controlled variables</summary><p>{lessonCopy.controls}</p>
               <ul>{controlled.map((row) => <li key={row.label}>{row.label} · {row.baseline}</li>)}</ul>
             </details>
@@ -120,6 +142,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             <h4>Record what happened</h4>
             {Object.keys(state.results).length > 0 && <ResultTable title="Simulator runs" results={state.results} normalized={normalized} />}
             {state.repeated && <ResultTable title="Mean outcomes across trials" results={state.repeated} normalized={normalized} />}
+            {id === 'flatten' && state.repeated && <p>Use the active-infections curves in Experiment Lab to inspect peak timing across trials.</p>}
             <p>{lessonCopy.uncertainty}</p>
             {state.compareIds && <div><button type="button" onClick={() => onCompare(id)}>Open lesson scenarios in Compare</button></div>}
             <label>Observations<textarea rows={3} maxLength={4000} value={state.observations}

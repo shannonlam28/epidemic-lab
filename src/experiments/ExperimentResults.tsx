@@ -51,6 +51,8 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
               })}
               <tr><th scope="row">Completed trials (duration sample)</th><td>{a.completed} / {pairs.length}</td>
                 <td>{b.completed} / {pairs.length}</td><td>—</td><td>—</td></tr>
+              <tr><th scope="row">No outbreak started</th><td>{a.noStart}</td><td>{b.noStart}</td><td>—</td><td>—</td></tr>
+              <tr><th scope="row">Incomplete at follow-up</th><td>{a.incomplete}</td><td>{b.incomplete}</td><td>—</td><td>—</td></tr>
             </tbody>
           </table>
         </div>

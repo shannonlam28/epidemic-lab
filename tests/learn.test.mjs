@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { compareSettings } from '../src/scenarios/comparison.ts'
-import { lessonConfig, lessonExperiment, lessons } from '../src/learn/content.ts'
-import { advanceLesson, emptyLesson, readProgress, saveProgress, visitStep } from '../src/learn/progress.ts'
+import { lessonConfig, lessonExperiment, lessonHypotheses, lessons } from '../src/learn/content.ts'
+import { firstPeakDay } from '../src/simulation/telemetry.ts'
+import { advanceLesson, emptyLesson, lessonCompareIds, loadProgressSession, persistProgressSession, readProgress, resetProgressSession, saveProgress, visitStep } from '../src/learn/progress.ts'
 
 const actualOutcome = { samples: 1, cumulative: 8, peak: 6, percent: 4 }
 
@@ -34,7 +35,12 @@ test('each lesson varies only its chosen parameter, with matching batch seeds', 
   lessons.forEach((lesson, index) => {
     const baseline = lessonConfig(lesson, 'baseline')
     const intervention = lessonConfig(lesson, 'intervention')
-    assert.deepEqual(compareSettings(baseline, intervention).filter((row) => row.differs).map((row) => row.label), [variables[index]])
+    assert.deepEqual(compareSettings(baseline, intervention).filter((row) => row.differs).map((row) => row.label), lesson.id === 'crowding' ? ['Population', 'Initial infectious cases'] : [variables[index]])
+    assert.ok(lessonHypotheses(lesson).every((text) => text.includes(lesson.predictedOutcome)))
+    if (lesson.id === 'crowding') {
+      assert.deepEqual([baseline.population, baseline.initialInfectious, intervention.population, intervention.initialInfectious], [180, 6, 300, 10])
+      assert.equal(baseline.initialInfectious / baseline.population, intervention.initialInfectious / intervention.population)
+    }
     const batch = lessonExperiment(lesson)
     const { seed, ...settings } = baseline
     assert.deepEqual(batch.baseline, settings)
@@ -57,4 +63,51 @@ test('local progress round-trips separate lessons, notes, results and Compare li
   saveProgress(storage, progress)
   assert.deepEqual(readProgress(storage), progress)
   assert.notEqual(readProgress(storage).flatten, progress.flatten)
+})
+
+test('unreadable progress stays intact through autosave until an explicit reset', () => {
+  for (const invalid of ['{ unfinished', '{"flatten":{"step":99}}']) {
+    let raw = invalid
+    let writes = 0
+    const storage = { getItem: () => raw, setItem: (_key, value) => { raw = value; writes++ } }
+    const session = loadProgressSession(storage)
+    assert.equal(session.blocked, true)
+    persistProgressSession(storage, session)
+    persistProgressSession(storage, { ...session, progress: { flatten: emptyLesson } })
+    assert.equal(raw, invalid)
+    assert.equal(writes, 0)
+    const reset = resetProgressSession(storage)
+    assert.equal(raw, '{}')
+    assert.equal(writes, 1)
+    persistProgressSession(storage, { ...reset, progress: { flatten: emptyLesson } })
+    assert.deepEqual(readProgress(storage), { flatten: emptyLesson })
+  }
+})
+
+test('Compare link depends on the linked IDs even as other lesson progress changes', () => {
+  const before = { flatten: { ...emptyLesson, compareIds: { baseline: 'a', intervention: 'b' } } }
+  const chosen = lessonCompareIds(before, 'flatten')
+  const after = { ...before, chance: { ...emptyLesson, hypothesis: 'Test' },
+    flatten: { ...before.flatten, observations: 'Changed', compareIds: { ...before.flatten.compareIds } } }
+  assert.deepEqual(lessonCompareIds(after, 'flatten'), chosen)
+  assert.equal(lessonCompareIds(after, undefined), undefined)
+})
+
+test('time to peak uses the earliest exact sample when the peak ties', () => {
+  const history = [{ day: 0, counts: { infectious: 2 } },
+    { day: 1 / 30, counts: { infectious: 4 } }, { day: 2, counts: { infectious: 4 } }]
+  assert.equal(firstPeakDay(history, 4), 1 / 30)
+  assert.equal(firstPeakDay(history, 5), undefined)
+})
+
+test('older crowding evidence is retained separately from the revised preset', () => {
+  const original = { ...emptyLesson, step: 4, unlocked: 4, observations: 'Keep this note',
+    completed: true, results: { baseline: actualOutcome, intervention: actualOutcome } }
+  const storage = { getItem: () => JSON.stringify({ crowding: original }) }
+  const { crowding } = readProgress(storage)
+  assert.deepEqual(crowding.previousCrowding.results, original.results)
+  assert.deepEqual(crowding.results, {})
+  assert.equal(crowding.observations, 'Keep this note')
+  assert.equal(crowding.step, 2)
+  assert.equal(crowding.completed, false)
 })

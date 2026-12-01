@@ -1,5 +1,6 @@
+import { MeasuredChart } from '../MeasuredChart'
 import { useMemo, useState } from 'react'
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { InfoTip } from '../InfoTip'
 import type { Snapshot } from './engine'
 import type { OutbreakTelemetry, PopulationSample } from './telemetry'
@@ -59,7 +60,7 @@ export default function OutbreakReadout({ history, population, metrics, interven
         {visibleSeries.map(({ key, label }) => <li key={key}><span className={`dot ${key}`} />{label}</li>)}
       </ul>
       <div className="curve-plot">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <MeasuredChart>
           <LineChart data={data} title={percent ? 'Population percentages by simulated day' : 'Population counts by simulated day'}
             margin={{ top: 9, right: 20, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
@@ -79,7 +80,7 @@ export default function OutbreakReadout({ history, population, metrics, interven
               <Line key={key} dataKey={key} name={label} stroke={color} strokeWidth={2}
                 type="stepAfter" strokeDasharray={key === 'vaccinated' ? '6 4' : undefined} dot={data.length === 1} isAnimationActive={false} />)}
           </LineChart>
-        </ResponsiveContainer>
+        </MeasuredChart>
       </div>
       <dl className="outbreak-metrics">
         <Metric label="Active infections" value={metrics.activeInfections}

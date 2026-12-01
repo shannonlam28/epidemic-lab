@@ -1,4 +1,4 @@
-import type { ExperimentResult, Trial, TrialPair } from './runner'
+import { trialStatus, type ExperimentResult, type Trial, type TrialPair } from './runner.ts'
 
 function mean(values: readonly number[]) {
   return values.reduce((total, value) => total + value, 0) / values.length
@@ -25,7 +25,8 @@ export function distribution(values: readonly number[]) {
 
 export function summarize(trials: readonly Trial[], population: number) {
   const cumulative = distribution(trials.map((trial) => trial.cumulative))
-  const completed = trials.filter((trial) => trial.completed)
+  const completed = trials.filter((trial) => trialStatus(trial) === 'completed')
+  const noStart = trials.filter((trial) => trialStatus(trial) === 'no outbreak started').length
   return {
     cumulative,
     population,
@@ -34,7 +35,8 @@ export function summarize(trials: readonly Trial[], population: number) {
     meanDuration: completed.length ? mean(completed.map((trial) => trial.observedDays)) : null,
     everInfected: cumulative.mean / population * 100,
     completed: completed.length,
-    incomplete: trials.length - completed.length,
+    incomplete: trials.length - completed.length - noStart,
+    noStart,
   }
 }
 

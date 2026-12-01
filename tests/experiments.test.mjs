@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_INTERVENTIONS, Simulation, STEPS_PER_DAY } from '../src/simulation/engine.ts'
-import { runExperiment, runTrial, trialSeeds } from '../src/experiments/runner.ts'
+import { runExperiment, runTrial, trialSeeds, trialStatus } from '../src/experiments/runner.ts'
 import { compareMeans, distribution, histogram, meanCurves, summarize, summarizePairs } from '../src/experiments/statistics.ts'
 import { experimentCsv } from '../src/experiments/exports.ts'
 import { readExperiments, saveExperiment } from '../src/experiments/storage.ts'
@@ -152,8 +152,31 @@ test('follow-up cap options and paired summaries are reproducible', () => {
   const paired = summarizePairs(result)
   assert.deepEqual([paired.cumulative.mean, paired.cumulative.median], [1, 1])
   assert.deepEqual([paired.percentagePoints.mean, paired.percentagePoints.median], [-1.25, -1.25])
-  assert.match(experimentCsv(result, 'summary'), /Median paired ever infected difference,,,-1.25,,pp/)
+  assert.match(experimentCsv(result, 'summary'), /Median paired ever infected difference,,,-1.25,,,percentage points/)
   const [header, , intervention] = experimentCsv(result, 'trials').split('\r\n').map((row) => row.split(','))
   assert.equal(intervention[header.indexOf('paired_cumulative_difference')], '1')
   assert.equal(intervention[header.indexOf('paired_ever_infected_difference_pp')], '-1.25')
+})
+
+test('zero-start trials count in infection summaries but never in outbreak duration or completed status', () => {
+  const settings = { ...config, transmissionProbability: 0 }
+  const noStart = runTrial({ ...settings, initialInfectious: 0 }, 15)
+  const complete = runTrial(settings, 15)
+  const incomplete = runTrial(settings, 15, 1)
+  assert.deepEqual([noStart, complete, incomplete].map(trialStatus), ['no outbreak started', 'completed', 'incomplete'])
+  const summary = summarize([noStart, complete, incomplete], settings.population)
+  assert.deepEqual([summary.noStart, summary.completed, summary.incomplete], [1, 1, 1])
+  assert.equal(summary.meanDuration, 3)
+  assert.equal(summary.cumulative.mean, 4 / 3)
+  assert.equal(summarize([noStart], 40).meanDuration, null)
+
+  const result = { input, maxDays: 1, pairs: [{ seed: 15, baseline: noStart, intervention: incomplete }] }
+  const [header, baseline, intervention] = experimentCsv(result, 'trials').split('\r\n').map((row) => row.split(','))
+  assert.equal(baseline[header.indexOf('status')], 'no outbreak started')
+  assert.equal(baseline[header.indexOf('outbreak_duration_days')], '')
+  assert.equal(intervention[header.indexOf('status')], 'incomplete')
+  const rows = experimentCsv(result, 'summary').trimEnd().split('\r\n').map((row) => row.split(','))
+  assert.deepEqual(rows[0].slice(-2), ['outcome_unit', 'difference_unit'])
+  assert.deepEqual(rows.find((row) => row[0] === 'Mean population ever infected through follow-up').slice(-2), ['%', 'percentage points'])
+  assert.ok(rows.every((row) => row.length === rows[0].length))
 })

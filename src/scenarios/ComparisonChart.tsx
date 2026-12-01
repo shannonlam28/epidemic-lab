@@ -1,5 +1,6 @@
+import { MeasuredChart } from '../MeasuredChart'
 import { useMemo, useState } from 'react'
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { overlayCurves } from './comparison'
 import type { Scenario } from './scenarios'
 
@@ -27,7 +28,7 @@ export default function ComparisonChart({ baseline, intervention }: { baseline: 
         <li><span className="compare-swatch intervention" />Intervention · {intervention.name}</li>
       </ul>
       <div className="compare-plot">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <MeasuredChart>
           <LineChart data={data} title={percent ? 'Percent infectious by simulated day' : 'People infectious by simulated day'}
             margin={{ top: 12, right: 20, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
@@ -47,7 +48,7 @@ export default function ComparisonChart({ baseline, intervention }: { baseline: 
             <Line dataKey="intervention" name="Intervention" stroke="#82e2ce" strokeWidth={2}
               strokeDasharray="6 4" type="stepAfter" dot={false} isAnimationActive={false} />
           </LineChart>
-        </ResponsiveContainer>
+        </MeasuredChart>
       </div>
       {unequal && <p>Populations differ. Percent shows the share infectious within each scenario.</p>}
     </div>
