@@ -1,5 +1,12 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { captureScenario, deleteScenario, MAX_NAME_LENGTH, readScenarios, storeScenario, type Scenario, type ScenarioRole } from './scenarios/scenarios'
+import { LearnWorkspace } from './learn/LearnWorkspace'
+import { lessonConfig, lessonExperiment, type GuidedRequest, type Lesson, type LessonRole } from './learn/content'
+import { emptyLesson, readProgress, saveProgress, type LessonProgress, type Progress } from './learn/progress'
+import type { ExperimentResult } from './experiments/runner'
+import { summarize } from './experiments/statistics'
+import { ModelPage } from './model/ModelPage'
+import { pages, readRoute, routeHref } from './navigation/routes'
 import { SettingSlider } from './SettingSlider'
 import { InterventionControls } from './simulation/InterventionControls'
 import { PopulationCanvas } from './simulation/PopulationCanvas'
@@ -26,7 +33,37 @@ function savedRuns(): { scenarios: readonly Scenario[]; message: string; error: 
   }
 }
 
+function loadLessonProgress(): { progress: Progress; error: boolean } {
+  try { return { progress: readProgress(window.localStorage), error: false } }
+  catch { return { progress: {}, error: true } }
+}
+
 export function App() {
+  const [route, setRoute] = useState(() => readRoute(window.location.hash))
+  useEffect(() => {
+    function onHashChange() { setRoute(readRoute(window.location.hash)) }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  const previousPage = useRef(route.page)
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const pageChanged = previousPage.current !== route.page
+    previousPage.current = route.page
+    const title = pages.find(([id]) => id === route.page)?.[1]
+    document.title = title + ' · Epidemic Lab'
+    if (route.page === 'workspace' && route.detail === 'save') {
+      document.getElementById('save-run-title')?.scrollIntoView()
+    } else if (pageChanged) {
+      window.scrollTo(0, 0)
+      main.current?.focus({ preventScroll: true })
+    }
+  }, [route.page, route.detail])
+
+  const [lessonProgress, setLessonProgress] = useState(loadLessonProgress)
+  const [guidedRun, setGuidedRun] = useState<{ lesson: Lesson; role: LessonRole; recorded: boolean } | null>(null)
+  const [guidedRequest, setGuidedRequest] = useState<GuidedRequest | null>(null)
   const [setup, setSetup] = useState(defaults)
   const [seedText, setSeedText] = useState(String(defaults.seed))
   const [library, setLibrary] = useState(savedRuns)
@@ -38,11 +75,65 @@ export function App() {
   const interventions = { ...DEFAULT_INTERVENTIONS, ...setup.interventions }
   const seedValid = /^\d+$/.test(seedText) && Number(seedText) <= 0xffffffff
 
+  useEffect(() => {
+    try { saveProgress(window.localStorage, lessonProgress.progress) }
+    catch { setLessonProgress((current) => current.error ? current : { ...current, error: true }) }
+  }, [lessonProgress.progress])
+
+  const changeLesson = useCallback((id: string, update: (state: LessonProgress) => LessonProgress) => {
+    setLessonProgress((current) => ({ ...current, progress: {
+      ...current.progress, [id]: update(current.progress[id] ?? emptyLesson),
+    } }))
+  }, [])
+
+  useEffect(() => {
+    if (!ended || !guidedRun || guidedRun.recorded) return
+    const { lesson, role } = guidedRun
+    setGuidedRun({ ...guidedRun, recorded: true })
+    changeLesson(lesson.id, (state) => ({ ...state, results: { ...state.results, [role]: {
+      samples: 1, cumulative: metrics.cumulativeInfections, peak: metrics.peakInfections, percent: metrics.everInfectedPercent,
+    } } }))
+  }, [changeLesson, ended, guidedRun, metrics])
+
+  function guidedSimulation(lesson: Lesson, role: LessonRole) {
+    const settings = lessonConfig(lesson, role)
+    setGuidedRun({ lesson, role, recorded: false })
+    setSeedText(String(settings.seed))
+    setScenarioName(`${lesson.title} · ${role === 'baseline' ? 'Reference' : 'Test'}`)
+    setScenarioRole(role)
+    updateSetup(settings)
+    setRunning(true)
+    window.location.hash = routeHref('workspace')
+  }
+
+  function guidedExperiment(lesson: Lesson) {
+    setGuidedRequest({ id: lesson.id, title: lesson.title, input: lessonExperiment(lesson) })
+    window.location.hash = routeHref('experiment')
+  }
+
+  const finishGuidedExperiment = useCallback((id: string, result?: ExperimentResult) => {
+    setGuidedRequest(null)
+    if (!result) return
+    const outcome = (role: LessonRole) => {
+      const summary = summarize(result.pairs.map((pair) => pair[role]), result.input[role].population)
+      return { samples: result.pairs.length, cumulative: summary.cumulative.mean, peak: summary.meanPeak,
+        percent: summary.everInfected, incomplete: summary.incomplete,
+        range: [summary.cumulative.min, summary.cumulative.max] as [number, number] }
+    }
+    changeLesson(id, (state) => ({ ...state, repeated: { baseline: outcome('baseline'), intervention: outcome('intervention') } }))
+  }, [changeLesson])
+
   function selectedRun(role: ScenarioRole) {
     const id = selection[role]
     return id === undefined ? [...library.scenarios].reverse().find((scenario) => scenario.role === role)
       : library.scenarios.find((scenario) => scenario.id === id)
   }
+
+  useEffect(() => {
+    if (route.page !== 'compare' || !route.detail) return
+    const pair = lessonProgress.progress[route.detail]?.compareIds
+    setSelection({ baseline: pair?.baseline ?? '', intervention: pair?.intervention ?? '' })
+  }, [route.page, route.detail, lessonProgress.progress])
 
   const baseline = selectedRun('baseline')
   const selectedIntervention = selectedRun('intervention')
@@ -54,6 +145,11 @@ export function App() {
       const scenarios = storeScenario(window.localStorage, scenario)
       setLibrary({ scenarios, message: `Saved “${scenario.name}” as ${scenario.role}.`, error: false })
       setSelection({ ...selection, [scenarioRole]: scenario.id })
+      if (guidedRun?.recorded && scenario.role === guidedRun.role) {
+        changeLesson(guidedRun.lesson.id, (state) => ({
+          ...state, compareIds: { ...state.compareIds, [scenario.role]: scenario.id },
+        }))
+      }
       setScenarioName('')
       setScenarioRole('intervention')
     } catch (error) {
@@ -63,10 +159,11 @@ export function App() {
   }
 
   function loadSavedRun(scenario: Scenario) {
+    setGuidedRun(null)
     const copy = { ...scenario.settings, interventions: { ...scenario.settings.interventions } }
     setSeedText(String(copy.seed))
     updateSetup(copy)
-    window.location.hash = 'workspace'
+    window.location.hash = routeHref('workspace')
   }
 
   function removeSavedRun(scenario: Scenario) {
@@ -92,24 +189,32 @@ export function App() {
   return (
     <>
       <header className="site-header">
-        <div className="shell flex items-center justify-between gap-4">
-          <a className="brand" href="#workspace"><span aria-hidden="true">✳</span> Epidemic Lab</a>
-          <nav aria-label="Main navigation" className="flex gap-5">
-            <a href="#workspace">Workspace</a>
-            <a href="#compare">Compare</a>
-            <a href="#experiment">Experiment Lab</a>
-            <a href="#model">Model</a>
+        <div className="shell">
+          <a className="brand" href={routeHref('workspace')}><span aria-hidden="true">✳</span> Epidemic Lab</a>
+          <nav aria-label="Main navigation">
+            {pages.map(([id, label]) => <a key={id} href={routeHref(id)} aria-current={route.page === id ? 'page' : undefined}>
+              {label}
+            </a>)}
           </nav>
         </div>
       </header>
 
-      <main id="workspace" className="shell">
-        <section className="intro" aria-labelledby="page-title">
-          <p className="eyebrow">Virology &amp; public health</p>
-          <h1 id="page-title">Epidemic Lab</h1>
+      <main className="shell app-main" ref={main} tabIndex={-1}>
+        {route.page === 'workspace' && <>
+        <header className="page-intro workspace-intro">
+          <h1>Workspace</h1>
           <p>Watch an outbreak unfold as individuals move, meet, and recover.</p>
-        </section>
+        </header>
 
+        {guidedRun && <div className="lesson-handoff" role="status">
+          <p>{guidedRun.lesson.title} · {guidedRun.role === 'baseline' ? 'Reference' : 'Test'} condition
+            {guidedRun.recorded ? ' · Result recorded in Learn' : ' · Lesson settings locked'}</p>
+          <div className="lesson-actions">
+            <a href={routeHref('learn', guidedRun.lesson.id)}>Return to lesson</a>
+            {guidedRun.recorded && ended && <a href={routeHref('workspace', 'save')}>Save to Compare</a>}
+            <button type="button" onClick={() => { setRunning(false); setGuidedRun(null) }}>Exit guided run</button>
+          </div>
+        </div>}
         <div className="lab-grid">
           <section className="panel" aria-labelledby="field-title">
             <div className="panel-heading">
@@ -152,7 +257,7 @@ export function App() {
 
           <aside className="panel setup" aria-label="Simulation settings">
             <p>Pause to edit settings. Changes return the run to day zero.</p>
-            <fieldset disabled={running} className="setup-groups" aria-label="Simulation parameters">
+            <fieldset disabled={running || !!guidedRun} className="setup-groups" aria-label="Simulation parameters">
               <details className="settings-section" open>
                 <summary>Outbreak settings</summary>
                 <SettingSlider id="population" label="Population" min={40} max={400} step={10}
@@ -213,28 +318,32 @@ export function App() {
             <button className="primary" type="submit" disabled={!scenarioName.trim() || !seedValid}>Save scenario</button>
           </form>}
           {library.message && <p role={library.error ? 'alert' : 'status'} className={library.error ? 'scenario-error' : 'scenario-message'}>
-            {library.message} {!library.error && <a href="#compare">View scenarios</a>}
+            {library.message} {!library.error && <a href={routeHref('compare', guidedRun?.lesson.id)}>View scenarios</a>}
           </p>}
         </section>
 
-        <Suspense fallback={<section id="compare" className="compare-workspace" role="status">Loading Compare…</section>}>
+        </>}
+
+        {route.page === 'compare' && <Suspense fallback={<p className="page-intro" role="status">Loading Compare…</p>}>
           <CompareWorkspace scenarios={library.scenarios} baseline={baseline} intervention={intervention}
             onSelect={(role, id) => setSelection({ ...selection, [role]: id })}
-            onLoad={loadSavedRun} onDelete={removeSavedRun} message={library.message} error={library.error} />
-        </Suspense>
+            onLoad={loadSavedRun} onDelete={removeSavedRun} message={library.message} error={library.error}
+            lessonId={route.detail} />
+        </Suspense>}
 
-        <Suspense fallback={<section id="experiment" className="compare-workspace" role="status">Loading Experiment Lab…</section>}>
-          <ExperimentLab defaults={defaults} current={setup} scenarios={library.scenarios} />
-        </Suspense>
+        <div hidden={route.page !== 'experiment'}>
+          <Suspense fallback={<p className="page-intro" role="status">Loading Experiment Lab…</p>}>
+            <ExperimentLab defaults={defaults} current={setup} scenarios={library.scenarios}
+              guidedRequest={guidedRequest} onGuidedFinish={finishGuidedExperiment} />
+          </Suspense>
+        </div>
 
-        <section id="model" className="model" aria-labelledby="model-title">
-          <h2 id="model-title">Model &amp; assumptions</h2>
-          <p>Each point is one person in a closed, fictional population. People move at a constant speed and reflect off the field boundaries. An encounter begins when an infectious and susceptible person first come within range, or first become eligible while already nearby. Each encounter has one independent chance of transmission. Staying in range adds no further trials, and separating and meeting again starts a new encounter.</p>
-          <p>If a susceptible person begins <var>k</var> eligible encounters in a step and each has probability <var>p</var> of transmitting, their chance of infection in that step is 1 − (1 − <var>p</var>)<sup><var>k</var></sup>. Newly infected people can transmit starting on the following step. Each infectious person recovers after the selected infectious period and remains immune for the run.</p>
-          <p>The engine advances 30 fixed steps per simulated day. Playback speed changes how quickly those steps are shown. The same settings and seed reproduce the same sequence. The model assumes equal baseline susceptibility, equal infectiousness, and a fixed infectious period. It omits latency, households, and real-world contact patterns, so its results illustrate model behavior in a classroom setting.</p>
-          <h3>How interventions combine</h3>
-          <p>Vaccination is assigned at day zero among initially susceptible people. Distancing skips a share of new encounters, and isolated infectious people make no effective contacts from their isolation time until recovery. An encounter that remains eligible gets one transmission trial with probability <var>p</var> × (1 − masking reduction) × (1 − vaccine effectiveness), with vaccine effectiveness set to zero for unvaccinated recipients. Detection is sampled once per case. Intervention effectiveness values are hypothetical classroom inputs. Isolation assumes complete prevention of effective contacts throughout the isolation period.</p>
-        </section>
+        {route.page === 'learn' && <LearnWorkspace selectedId={route.detail} progress={lessonProgress.progress}
+          storageError={lessonProgress.error} onProgress={(id, progress) => changeLesson(id, () => progress)}
+          onSimulate={guidedSimulation} onRepeat={guidedExperiment} pending={!!guidedRequest}
+          onCompare={(id) => { window.location.hash = routeHref('compare', id) }} />}
+
+        {route.page === 'model' && <ModelPage />}
       </main>
     </>
   )

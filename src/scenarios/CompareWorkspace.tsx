@@ -1,3 +1,4 @@
+import { routeHref } from '../navigation/routes'
 import { lazy, Suspense, useState } from 'react'
 import { compareOutcomes, compareSettings } from './comparison'
 import type { Scenario, ScenarioRole } from './scenarios'
@@ -45,12 +46,13 @@ function ScenarioPicker({ role, scenarios, selected, excluded, onSelect, onLoad,
   )
 }
 
-export default function CompareWorkspace({ scenarios, baseline, intervention, onSelect, onLoad, onDelete, message, error }: {
+export default function CompareWorkspace({ scenarios, baseline, intervention, onSelect, onLoad, onDelete, message, error, lessonId }: {
   scenarios: readonly Scenario[]
   baseline?: Scenario
   intervention?: Scenario
   message: string
   error: boolean
+  lessonId?: string
   onSelect: (role: ScenarioRole, id: string) => void
   onLoad: (scenario: Scenario) => void
   onDelete: (scenario: Scenario) => void
@@ -61,12 +63,12 @@ export default function CompareWorkspace({ scenarios, baseline, intervention, on
 
   return (
     <section id="compare" className="compare-workspace" aria-labelledby="compare-title">
-      <div className="compare-heading">
+      <div className="compare-heading page-intro">
         <div>
-          <h2 id="compare-title">Compare scenarios</h2>
+          <h1 id="compare-title">Compare</h1>
           <p>Compare two completed outbreaks. To test one change, use the baseline settings, keep its seed, and adjust only the parameter you want to study.</p>
         </div>
-        <a href="#workspace">Back to simulator</a>
+        {lessonId && <a href={routeHref('learn', lessonId)}>Return to lesson</a>}
       </div>
       <p className="compare-note">Outcomes can vary across stochastic runs. A single comparison cannot establish that an intervention is effective.</p>
       {message && <p role={error ? 'alert' : 'status'} className={error ? 'scenario-error' : 'scenario-message'}>{message}</p>}

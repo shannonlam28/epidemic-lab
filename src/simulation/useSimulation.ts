@@ -25,6 +25,7 @@ export function useSimulation(initialConfig: SimulationConfig) {
   const [initialRun] = useState(() => createRun(initialConfig))
   const run = useRef(initialRun)
   const [view, setView] = useState(initialRun.view)
+  const [generation, setGeneration] = useState(0)
   const [running, setRunning] = useState(false)
   const [speed, setSpeed] = useState(1)
   const remainder = useRef(0)
@@ -63,12 +64,13 @@ export function useSimulation(initialConfig: SimulationConfig) {
     }
     frameId = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(frameId)
-  }, [running, speed])
+  }, [running, speed, generation])
 
   function reset(config: SimulationConfig) {
     setRunning(false)
     remainder.current = 0
     run.current = createRun(config)
+    setGeneration((value) => value + 1)
     setView(run.current.view)
   }
 

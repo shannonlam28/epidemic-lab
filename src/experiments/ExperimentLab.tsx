@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { routeHref } from '../navigation/routes'
+import type { GuidedRequest } from '../learn/content'
 import { SettingSlider } from '../SettingSlider'
 import { compareSettings } from '../scenarios/comparison'
 import type { Scenario } from '../scenarios/scenarios'
@@ -80,11 +82,16 @@ function ParameterTable({ baseline, intervention, seed }: {
   )
 }
 
-export default function ExperimentLab({ defaults, current, scenarios }: {
+export default function ExperimentLab({ defaults, current, scenarios, guidedRequest, onGuidedFinish }: {
   defaults: SimulationConfig
   current: SimulationConfig
   scenarios: readonly Scenario[]
+  guidedRequest: GuidedRequest | null
+  onGuidedFinish: (id: string, result?: ExperimentResult) => void
 }) {
+  const [lastGuide, setLastGuide] = useState<GuidedRequest | null>(null)
+  const activeGuide = useRef<GuidedRequest | null>(null)
+  const launchedGuide = useRef<GuidedRequest | null>(null)
   const [baseline, setBaseline] = useState(() => configuration(defaults))
   const [intervention, setIntervention] = useState(() => configuration(defaults))
   const [trials, setTrials] = useState<number>(50)
@@ -104,9 +111,25 @@ export default function ExperimentLab({ defaults, current, scenarios }: {
 
   useEffect(() => () => stop.current?.(), [])
 
-  function run() {
-    if (!seedValid || stop.current) return
-    const input: ExperimentInput = { baseline, intervention, trials, maxDays, masterSeed: Number(seed) }
+  useEffect(() => {
+    if (!guidedRequest || running || launchedGuide.current === guidedRequest) return
+    const launch = window.setTimeout(() => {
+      if (stop.current) return
+      launchedGuide.current = guidedRequest
+      setBaseline(guidedRequest.input.baseline)
+      setIntervention(guidedRequest.input.intervention)
+      setTrials(guidedRequest.input.trials)
+      setMaxDays(guidedRequest.input.maxDays ?? MAX_DAYS)
+      setSeed(String(guidedRequest.input.masterSeed))
+      run(guidedRequest.input, guidedRequest)
+    }, 0)
+    return () => window.clearTimeout(launch)
+  }, [guidedRequest, running, onGuidedFinish])
+
+  function run(input: ExperimentInput, guide: GuidedRequest | null = null) {
+    if (stop.current) return
+    activeGuide.current = guide
+    setLastGuide(guide)
     setProgress(0)
     setNotice('')
     try {
@@ -117,6 +140,8 @@ export default function ExperimentLab({ defaults, current, scenarios }: {
           stop.current = null
           setProgress(null)
           setResult(next)
+          if (guide) onGuidedFinish(guide.id, next)
+          activeGuide.current = null
           setName('')
           setNotice(`Experiment complete. ${next.pairs.length} trial pairs analyzed.`)
         },
@@ -124,16 +149,22 @@ export default function ExperimentLab({ defaults, current, scenarios }: {
           stop.current = null
           setProgress(null)
           setNotice(message)
+          if (guide) onGuidedFinish(guide.id)
+          activeGuide.current = null
         },
       })
       stop.current = cancelWorker
     } catch {
       setProgress(null)
       setNotice('The experiment worker could not start.')
+      if (guide) onGuidedFinish(guide.id)
+      activeGuide.current = null
     }
   }
 
   function cancel() {
+    if (activeGuide.current) onGuidedFinish(activeGuide.current.id)
+    activeGuide.current = null
     stop.current?.()
     stop.current = null
     setProgress(null)
@@ -168,15 +199,20 @@ export default function ExperimentLab({ defaults, current, scenarios }: {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  const guide = guidedRequest ?? lastGuide
+
   return (
     <section id="experiment" className="compare-workspace experiment-workspace" aria-labelledby="experiment-title">
-      <div className="compare-heading">
+      <div className="compare-heading page-intro">
         <div>
-          <h2 id="experiment-title">Experiment Lab</h2>
+          <h1 id="experiment-title">Experiment Lab</h1>
           <p>Repeat two outbreak configurations to see how results vary. Change one parameter to study its effect within the model.</p>
         </div>
-        <a href="#workspace">Back to simulator</a>
       </div>
+      {guide && <div className="lesson-handoff">
+        <p>Guided experiment · {guide.title}</p>
+        <a href={routeHref('learn', guide.id)}>Return to lesson</a>
+      </div>}
       <div className="panel experiment-panel">
         <fieldset className="experiment-setup" disabled={running} aria-label="Experiment setup">
           <div className="experiment-configs">
@@ -200,7 +236,7 @@ export default function ExperimentLab({ defaults, current, scenarios }: {
             </select></label>
             <label>Master random seed<input inputMode="numeric" value={seed} aria-invalid={!seedValid}
               aria-describedby="experiment-seed-help" onChange={(event) => setSeed(event.currentTarget.value)} /></label>
-            <button className="primary" type="button" disabled={!seedValid} onClick={run}>Run experiment</button>
+            <button className="primary" type="button" disabled={!seedValid} onClick={() => run({ baseline, intervention, trials, maxDays, masterSeed: Number(seed) })}>Run experiment</button>
           </div>
           <p id="experiment-seed-help">{!seedValid ? 'Enter a whole number from 0 to 4,294,967,295. ' : ''}{experimentEducation.seed}</p>
         </fieldset>
