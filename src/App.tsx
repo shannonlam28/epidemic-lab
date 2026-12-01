@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { SettingSlider } from './SettingSlider'
 import { InterventionControls } from './simulation/InterventionControls'
 import { PopulationCanvas } from './simulation/PopulationCanvas'
 import { DEFAULT_INTERVENTIONS, STEPS_PER_DAY, type SimulationConfig } from './simulation/engine'
@@ -67,6 +68,7 @@ export function App() {
               <div><dt><span className="dot infectious" />Infectious</dt><dd>{counts.infectious}</dd></div>
               <div><dt><span className="dot recovered" />Recovered</dt><dd>{counts.recovered}</dd></div>
               <div className="vaccination-legend"><dt><span className="dot vaccinated-ring" />Vaccinated (ring)</dt><dd>{interventionCounts.vaccinated}</dd></div>
+              <div><dt><span className="isolated-marker" />Isolated (square)</dt><dd>{interventionCounts.isolated}</dd></div>
             </dl>
             <div className="playback">
               <button className="primary" type="button" disabled={!seedValid || ended || !hasOutbreak}
@@ -76,41 +78,43 @@ export function App() {
                 reset(setup)
               }}>Reset</button>
               <label className="speed">Speed
-                <select value={speed} onChange={(event) => setSpeed(Number(event.currentTarget.value))}>
+                <select aria-describedby="speed-help" value={speed} onChange={(event) => setSpeed(Number(event.currentTarget.value))}>
                   <option value="0.5">0.5×</option>
                   <option value="1">1×</option>
                   <option value="2">2×</option>
                   <option value="4">4×</option>
                 </select>
               </label>
+              <span id="speed-help" className="setting-help playback-help">Speed changes how quickly simulated time passes.</span>
             </div>
           </section>
 
           <aside className="panel setup" aria-label="Simulation settings">
             <p>Pause to edit settings. Changes return the run to day zero.</p>
             <fieldset disabled={running} className="setup-groups" aria-label="Simulation parameters">
-              <fieldset>
-                <legend>Outbreak settings</legend>
-                <label htmlFor="population">Population <span>{setup.population}</span></label>
-                <input id="population" type="range" min="40" max="400" step="10" value={setup.population}
-                  onChange={(event) => updateSetup({ population: event.currentTarget.valueAsNumber })} />
-                <label htmlFor="cases">Initial infectious cases <span>{setup.initialInfectious}</span></label>
-                <input id="cases" type="range" min="0" max={setup.population} value={setup.initialInfectious}
-                  onChange={(event) => updateSetup({ initialInfectious: event.currentTarget.valueAsNumber })} />
-                <label htmlFor="probability">Transmission per encounter <span>{Math.round(setup.transmissionProbability * 100)}%</span></label>
-                <input id="probability" type="range" min="0" max="100" value={Math.round(setup.transmissionProbability * 100)}
-                  onChange={(event) => updateSetup({ transmissionProbability: event.currentTarget.valueAsNumber / 100 })} />
-                <label htmlFor="duration">Infectious period <span>{setup.infectiousDays} days</span></label>
-                <input id="duration" type="range" min="1" max="21" value={setup.infectiousDays}
-                  onChange={(event) => updateSetup({ infectiousDays: event.currentTarget.valueAsNumber })} />
-              </fieldset>
+              <details className="settings-section" open>
+                <summary>Outbreak settings</summary>
+                <SettingSlider id="population" label="Population" min={40} max={400} step={10}
+                  value={setup.population} explanation="Number of people in the simulated community."
+                  onChange={(population) => updateSetup({ population })} />
+                <SettingSlider id="cases" label="Initial infectious cases" max={setup.population}
+                  value={setup.initialInfectious} explanation="People who are already infectious at day zero."
+                  onChange={(initialInfectious) => updateSetup({ initialInfectious })} />
+                <SettingSlider id="probability" label="Transmission per encounter" unit="%"
+                  value={Math.round(setup.transmissionProbability * 100)}
+                  explanation="Baseline chance of infection in one eligible encounter."
+                  onChange={(percent) => updateSetup({ transmissionProbability: percent / 100 })} />
+                <SettingSlider id="duration" label="Infectious period" unit=" days" min={1} max={21}
+                  value={setup.infectiousDays} explanation="How long a person stays infectious before recovery."
+                  onChange={(infectiousDays) => updateSetup({ infectiousDays })} />
+              </details>
               <InterventionControls settings={interventions}
                 onChange={(changes) => updateSetup({ interventions: { ...interventions, ...changes } })} />
-              <details className="advanced-settings">
+              <details className="settings-section">
                 <summary>Advanced settings{!seedValid && <span className="advanced-error"> Check seed</span>}</summary>
                 <label htmlFor="seed">Random seed</label>
                 <input id="seed" className="seed" inputMode="numeric" value={seedText}
-                  aria-invalid={!seedValid} aria-describedby={!seedValid ? 'seed-error' : undefined}
+                  aria-invalid={!seedValid} aria-describedby={seedValid ? 'seed-help' : 'seed-help seed-error'}
                   onChange={(event) => {
                     const value = event.currentTarget.value
                     setSeedText(value)
@@ -118,6 +122,7 @@ export function App() {
                       updateSetup({ seed: Number(value) })
                     }
                   }} />
+                <small id="seed-help" className="setting-help">Use the same seed and settings to replay the same outbreak.</small>
                 {!seedValid && <small id="seed-error">Enter a whole number from 0 to 4,294,967,295.</small>}
               </details>
             </fieldset>
@@ -135,7 +140,7 @@ export function App() {
           <p>If a susceptible person begins <var>k</var> eligible encounters in a step and each has probability <var>p</var> of transmitting, their chance of infection in that step is 1 − (1 − <var>p</var>)<sup><var>k</var></sup>. Newly infected people can transmit starting on the following step. Each infectious person recovers after the selected infectious period and remains immune for the run.</p>
           <p>The engine advances 30 fixed steps per simulated day. Playback speed changes how quickly those steps are shown. The same settings and seed reproduce the same sequence. The model assumes equal baseline susceptibility, equal infectiousness, and a fixed infectious period. It omits latency, households, and real-world contact patterns, so its results illustrate model behavior in a classroom setting.</p>
           <h3>How interventions combine</h3>
-          <p>Vaccination is assigned at day zero among initially susceptible people. Distancing skips a share of new encounters, and isolated infectious people make no effective contacts from their isolation time until recovery. An encounter that remains eligible gets one transmission trial with probability <var>p</var> × (1 − masking reduction) × (1 − vaccine effectiveness), with vaccine effectiveness set to zero for unvaccinated recipients. Detection is sampled once per case. These settings model hypothetical effects.</p>
+          <p>Vaccination is assigned at day zero among initially susceptible people. Distancing skips a share of new encounters, and isolated infectious people make no effective contacts from their isolation time until recovery. An encounter that remains eligible gets one transmission trial with probability <var>p</var> × (1 − masking reduction) × (1 − vaccine effectiveness), with vaccine effectiveness set to zero for unvaccinated recipients. Detection is sampled once per case. Intervention effectiveness values are hypothetical classroom inputs. Isolation assumes complete prevention of effective contacts throughout the isolation period.</p>
         </section>
       </main>
     </>
