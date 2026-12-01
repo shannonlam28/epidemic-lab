@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-family: "Avenir Next", Avenir, system-ui, sans-serif;
+  color: #eaf1fa;
+  background: #080f1d;
+  --muted: #a4b2c8;
+  --accent: #82e2ce;
+  --line: #25354c;
+}
+
+html { scroll-padding-top: 1.5rem; }
+body { min-width: 280px; margin: 0; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.shell { width: min(74rem, calc(100% - 3rem)); margin-inline: auto; }
+.site-header { border-bottom: 1px solid var(--line); }
+.site-header .shell { min-height: 4.25rem; }
+.brand { font-weight: 750; }
+.brand span { color: var(--accent); margin-right: .35rem; }
+nav { color: var(--muted); font-size: .9rem; }
+nav a:hover { color: var(--accent); }
+
+.intro { padding: clamp(2rem, 4vw, 3.4rem) 0 1.75rem; }
+.eyebrow { color: var(--accent); letter-spacing: .16em; text-transform: uppercase; font-size: .8rem; font-weight: 700; }
+h1 { font-size: clamp(2.8rem, 7vw, 4.75rem); line-height: 1.05; letter-spacing: -.065em; font-weight: 750; margin: .4rem 0 1rem; }
+h2 { font-weight: 700; font-size: 1.2rem; }
+.intro p:last-child, .model p { color: var(--muted); max-width: 60ch; line-height: 1.65; }
+
+.lab-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, .39fr); align-items: start; gap: 1rem; }
+.panel { border: 1px solid var(--line); border-radius: .85rem; background: #101b2c; overflow: hidden; }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.25rem; }
+.day { color: var(--muted); font-variant-numeric: tabular-nums; }
+.day strong { color: var(--accent); }
+.field {
+  background-color: #0b1424;
+  background-image: linear-gradient(#22334c65 1px, transparent 1px), linear-gradient(90deg, #22334c65 1px, transparent 1px);
+  background-size: 28px 28px;
+  border-block: 1px solid var(--line);
+}
+canvas { display: block; width: 100%; height: clamp(14rem, 43vw, 32rem); }
+.legend { padding: .95rem 1.25rem; color: var(--muted); font-size: .875rem; }
+.legend div, .legend dt { display: flex; align-items: center; gap: .5rem; }
+.legend dd { color: #eaf1fa; font-variant-numeric: tabular-nums; }
+.dot { width: .5rem; height: .5rem; border-radius: 50%; }
+.susceptible { background: #60a5fa; }
+.infectious { background: #fb7185; }
+.recovered { background: #4ade80; }
+
+.setup { padding: 1.25rem; }
+.setup p { color: var(--muted); margin: .65rem 0 1.6rem; }
+.setup label { display: flex; justify-content: space-between; gap: .5rem; font-size: .9rem; }
+.setup label span { color: var(--accent); font-variant-numeric: tabular-nums; }
+input[type="range"] { display: block; width: 100%; margin: .65rem 0 1.3rem; accent-color: var(--accent); }
+button { padding: .55rem .9rem; border: 1px solid #3d566e; border-radius: .45rem; cursor: pointer; font-size: .9rem; }
+button:hover { background: #20334a; }
+.playback { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; padding: .95rem 1.25rem; border-top: 1px solid var(--line); }
+.primary { background: var(--accent); color: #0b1c23; border-color: transparent; font-weight: 700; min-width: 5.5rem; }
+.primary:hover { background: #a8f0e2; }
+.speed { display: flex; align-items: center; gap: .6rem; margin-inline-start: auto; color: var(--muted); font-size: .9rem; }
+select, .seed { padding: .45rem .6rem; border: 1px solid #3d566e; border-radius: .4rem; background: #0b1424; color: #eaf1fa; }
+.seed { width: 100%; margin-top: .6rem; font-variant-numeric: tabular-nums; }
+#seed-error { display: block; margin-top: .5rem; color: #fda4af; }
+fieldset:disabled, button:disabled { opacity: .55; }
+button:disabled { cursor: default; }
+.model { margin: 2.5rem 0 3rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.model p { margin-top: .55rem; }
+
+@media (max-width: 720px) {
+  .shell { width: calc(100% - 2rem); }
+  .lab-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+  nav { gap: .65rem !important; }
+  .panel-heading { flex-wrap: wrap; }
+}

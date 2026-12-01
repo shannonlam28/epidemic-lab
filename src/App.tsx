@@ -1,0 +1,119 @@
+import { useState } from 'react'
+import { PopulationCanvas } from './simulation/PopulationCanvas'
+import { STEPS_PER_DAY, type SimulationConfig } from './simulation/engine'
+import { useSimulation } from './simulation/useSimulation'
+
+const defaults: SimulationConfig = {
+  population: 180,
+  initialInfectious: 6,
+  transmissionProbability: 0.4,
+  infectiousDays: 6,
+  seed: 42,
+}
+
+export function App() {
+  const [setup, setSetup] = useState(defaults)
+  const [seedText, setSeedText] = useState(String(defaults.seed))
+  const { snapshot, running, setRunning, speed, setSpeed, reset } = useSimulation(defaults)
+  const { counts, tick } = snapshot
+  const seedValid = /^\d+$/.test(seedText) && Number(seedText) <= 0xffffffff
+
+  function updateSetup(changes: Partial<SimulationConfig>) {
+    const next = { ...setup, ...changes }
+    next.initialInfectious = Math.min(next.initialInfectious, next.population)
+    setSetup(next)
+    reset(next)
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="shell flex items-center justify-between gap-4">
+          <a className="brand" href="#workspace"><span aria-hidden="true">✳</span> Epidemic Lab</a>
+          <nav aria-label="Main navigation" className="flex gap-5">
+            <a href="#workspace">Workspace</a>
+            <a href="#model">Model</a>
+          </nav>
+        </div>
+      </header>
+
+      <main id="workspace" className="shell">
+        <section className="intro" aria-labelledby="page-title">
+          <p className="eyebrow">Virology &amp; public health</p>
+          <h1 id="page-title">Epidemic Lab</h1>
+          <p>Watch an outbreak unfold as individuals move, meet, and recover.</p>
+        </section>
+
+        <div className="lab-grid">
+          <section className="panel" aria-labelledby="field-title">
+            <div className="panel-heading">
+              <h2 id="field-title">Population field</h2>
+              <span className="day">Day <strong>{(tick / STEPS_PER_DAY).toFixed(1)}</strong></span>
+            </div>
+            <div className="field">
+              <PopulationCanvas snapshot={snapshot} />
+            </div>
+            <dl className="legend flex flex-wrap gap-x-7 gap-y-2">
+              <div><dt><span className="dot susceptible" />Susceptible</dt><dd>{counts.susceptible}</dd></div>
+              <div><dt><span className="dot infectious" />Infectious</dt><dd>{counts.infectious}</dd></div>
+              <div><dt><span className="dot recovered" />Recovered</dt><dd>{counts.recovered}</dd></div>
+            </dl>
+            <div className="playback">
+              <button className="primary" type="button" disabled={!seedValid}
+                onClick={() => setRunning(!running)}>{running ? 'Pause' : tick > 0 ? 'Resume' : 'Start'}</button>
+              <button type="button" onClick={() => {
+                setSeedText(String(setup.seed))
+                reset(setup)
+              }}>Reset</button>
+              <label className="speed">Speed
+                <select value={speed} onChange={(event) => setSpeed(Number(event.currentTarget.value))}>
+                  <option value="0.5">0.5×</option>
+                  <option value="1">1×</option>
+                  <option value="2">2×</option>
+                  <option value="4">4×</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section className="panel setup" aria-labelledby="setup-title">
+            <h2 id="setup-title">Run setup</h2>
+            <p>Pause to edit settings. Changes return the run to day zero.</p>
+            <fieldset disabled={running} aria-label="Simulation parameters">
+              <label htmlFor="population">Population <span>{setup.population}</span></label>
+              <input id="population" type="range" min="40" max="400" step="10" value={setup.population}
+                onChange={(event) => updateSetup({ population: event.currentTarget.valueAsNumber })} />
+              <label htmlFor="cases">Initial infectious cases <span>{setup.initialInfectious}</span></label>
+              <input id="cases" type="range" min="0" max={setup.population} value={setup.initialInfectious}
+                onChange={(event) => updateSetup({ initialInfectious: event.currentTarget.valueAsNumber })} />
+              <label htmlFor="probability">Transmission per encounter <span>{Math.round(setup.transmissionProbability * 100)}%</span></label>
+              <input id="probability" type="range" min="0" max="100" value={Math.round(setup.transmissionProbability * 100)}
+                onChange={(event) => updateSetup({ transmissionProbability: event.currentTarget.valueAsNumber / 100 })} />
+              <label htmlFor="duration">Infectious period <span>{setup.infectiousDays} days</span></label>
+              <input id="duration" type="range" min="1" max="21" value={setup.infectiousDays}
+                onChange={(event) => updateSetup({ infectiousDays: event.currentTarget.valueAsNumber })} />
+              <label htmlFor="seed">Random seed</label>
+              <input id="seed" className="seed" inputMode="numeric" value={seedText}
+                aria-invalid={!seedValid} aria-describedby={!seedValid ? 'seed-error' : undefined}
+                onChange={(event) => {
+                  const value = event.currentTarget.value
+                  setSeedText(value)
+                  if (/^\d+$/.test(value) && Number(value) <= 0xffffffff && Number(value) !== setup.seed) {
+                    updateSetup({ seed: Number(value) })
+                  }
+                }} />
+              {!seedValid && <small id="seed-error">Enter a whole number from 0 to 4,294,967,295.</small>}
+            </fieldset>
+          </section>
+        </div>
+
+        <section id="model" className="model" aria-labelledby="model-title">
+          <h2 id="model-title">Model &amp; assumptions</h2>
+          <p>Each point is one person in a closed, fictional population. People move at a constant speed and reflect off the field boundaries. An encounter begins when an infectious and susceptible person first come within range, or first become eligible while already nearby. Each encounter has one independent chance of transmission. Staying in range adds no further trials, and separating and meeting again starts a new encounter.</p>
+          <p>If a susceptible person begins <var>k</var> eligible encounters in a step and each has probability <var>p</var> of transmitting, their chance of infection in that step is 1 − (1 − <var>p</var>)<sup><var>k</var></sup>. Newly infected people can transmit starting on the following step. Each infectious person recovers after the selected infectious period and remains immune for the run.</p>
+          <p>The engine advances 30 fixed steps per simulated day. Playback speed changes how quickly those steps are shown. The same settings and seed reproduce the same sequence. The model assumes equal susceptibility, equal infectiousness, and a fixed infectious period. It omits latency, households, and real-world contact patterns, so its results illustrate model behavior in a classroom setting.</p>
+        </section>
+      </main>
+    </>
+  )
+}
