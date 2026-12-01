@@ -30,11 +30,9 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
   }, [input, pairs, result, samePopulation])
   const incomplete = a.incomplete > 0 || b.incomplete > 0
 
-  return (
-    <>
-      <p className="experiment-run-meta">{pairs.length} trial pairs · Master seed {input.masterSeed} · {maxDays}-day follow-up</p>
-      <div className="experiment-outcomes comparison-results">
-        <h3>Statistical comparison</h3>
+  const outcomes = (
+    <div className="experiment-outcomes comparison-results">
+        <h3>Key outcomes</h3>
         {incomplete && <p className="experiment-incomplete" role="status">
           Incomplete at day {maxDays}: {a.incomplete} baseline and {b.incomplete} intervention.
           Cumulative infections and peaks are outcomes observed through the {maxDays}-day follow-up window.
@@ -89,8 +87,13 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
           {experimentEducation.lesson && <p>{experimentEducation.lesson}</p>}
         </details>
       </div>
-      <Suspense fallback={<p role="status">Loading experiment charts…</p>}>
-        <ExperimentCharts result={result} />
+  )
+
+  return (
+    <>
+      <p className="experiment-run-meta">{pairs.length} trial pairs · Master seed {input.masterSeed} · {maxDays}-day follow-up</p>
+      <Suspense fallback={<div className="chart-placeholder" role="status">Loading experiment charts…</div>}>
+        <ExperimentCharts result={result}>{outcomes}</ExperimentCharts>
       </Suspense>
     </>
   )

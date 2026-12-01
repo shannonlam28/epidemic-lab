@@ -61,31 +61,42 @@ export default function CompareWorkspace({ scenarios, baseline, intervention, on
   const settings = baseline ? compareSettings(baseline.settings, intervention?.settings)
     : intervention ? compareSettings(intervention.settings) : null
 
+  const changed = settings?.filter((setting) => setting.differs) ?? []
+  const orderedSettings = settings && [...settings].sort((a, b) => Number(b.differs) - Number(a.differs))
+
   return (
     <section id="compare" className="compare-workspace" aria-labelledby="compare-title">
       <div className="compare-heading page-intro">
         <div>
           <h1 id="compare-title">Compare</h1>
-          <p>Compare two completed outbreaks. To test one change, use the baseline settings, keep its seed, and adjust only the parameter you want to study.</p>
+          <p>Compare two completed outbreaks on the same simulated timeline.</p>
         </div>
         {lessonId && <a href={routeHref('learn', lessonId)}>Return to lesson</a>}
       </div>
-      <p className="compare-note">Outcomes can vary across stochastic runs. A single comparison cannot establish that an intervention is effective.</p>
       {message && <p role={error ? 'alert' : 'status'} className={error ? 'scenario-error' : 'scenario-message'}>{message}</p>}
       <div className="panel scenario-panel">
-        {scenarios.length === 0 ? <p className="scenario-empty">Finish an outbreak in the simulator and save it to start comparing.</p> : <>
+        {scenarios.length === 0 ? <div className="scenario-empty exhibit-empty">
+          <h2>Compare two outbreaks</h2>
+          <p>Finish and save a run in Workspace, then choose a second run to compare.</p>
+          <a className="action-link" href={routeHref('workspace')}>Open Workspace</a>
+        </div> : <>
           <div className="scenario-pickers">
             <ScenarioPicker role="baseline" scenarios={scenarios} selected={baseline} excluded={intervention}
               onSelect={(id) => onSelect('baseline', id)} onLoad={onLoad} onDelete={onDelete} />
             <ScenarioPicker role="intervention" scenarios={scenarios} selected={intervention} excluded={baseline}
               onSelect={(id) => onSelect('intervention', id)} onLoad={onLoad} onDelete={onDelete} />
           </div>
+          {baseline && intervention && <p className="compare-change-summary">
+            <strong>{changed.length ? 'Changed parameters' : 'Identical parameters'}</strong>
+            {changed.length > 0 && <span>{changed.map(({ label }) => label).join(' · ')}</span>}
+          </p>}
           {baseline && intervention && outcomes ? <>
-            <Suspense fallback={<p className="scenario-empty" role="status">Loading comparison graph…</p>}>
+            <Suspense fallback={<p className="chart-placeholder" role="status">Loading comparison graph…</p>}>
               <ComparisonChart key={JSON.stringify([baseline.id, intervention.id])} baseline={baseline} intervention={intervention} />
             </Suspense>
             <div className="comparison-results">
               <h3>Outcomes</h3>
+              <p className="compare-note">Outcomes vary across stochastic runs. To test a single change, copy the baseline settings and keep its seed. A single comparison cannot establish that an intervention is effective.</p>
               <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Scenario outcomes">
                 <table>
                   <thead><tr><th scope="col">Outcome</th><th scope="col">Baseline</th><th scope="col">Intervention</th>
@@ -103,21 +114,21 @@ export default function CompareWorkspace({ scenarios, baseline, intervention, on
               <p>Difference is intervention minus baseline. “pp” means percentage points. Relative change uses the baseline as its denominator. A dash marks a zero baseline or a raw count from unequal populations.</p>
             </div>
           </> : <p className="scenario-empty">Select two different saved runs to view outcomes together.</p>}
-          {settings && <div className="comparison-results">
-            <h3>Saved parameters</h3>
+          {orderedSettings && <details className="comparison-results compare-parameters" open={!baseline || !intervention}>
+            <summary>Saved parameters</summary>
             {baseline && intervention && <p>Changed settings are highlighted. Playback speed only controls how fast a run is displayed.</p>}
             <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Saved scenario parameters">
               <table>
                 <thead><tr><th scope="col">Parameter</th>{baseline && <th scope="col">Baseline</th>}
                   {intervention && <th scope="col">Intervention</th>}</tr></thead>
-                <tbody>{settings.map((setting) => <tr key={setting.label} className={setting.differs ? 'changed-parameter' : undefined}>
+                <tbody>{orderedSettings.map((setting) => <tr key={setting.label} className={setting.differs ? 'changed-parameter' : undefined}>
                   <th scope="row">{setting.label}{setting.differs && <span className="parameter-changed">Changed</span>}</th>
                   {baseline && <td>{setting.baseline}</td>}
                   {intervention && <td>{baseline ? setting.intervention : setting.baseline}</td>}
                 </tr>)}</tbody>
               </table>
             </div>
-          </div>}
+          </details>}
         </>}
       </div>
     </section>

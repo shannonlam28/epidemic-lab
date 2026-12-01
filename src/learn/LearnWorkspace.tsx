@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { routeHref } from '../navigation/routes'
 import { compareSettings } from '../scenarios/comparison'
 import { lessonConfig, lessonCopy, lessonHypotheses, lessons, steps, type Lesson, type LessonOutcome, type LessonRole } from './content'
@@ -47,6 +47,15 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
   const { id } = lesson
   const [confirmReset, setConfirmReset] = useState(false)
   const state = progress[id] ?? emptyLesson
+  const body = useRef<HTMLDivElement>(null)
+  const previous = useRef({ id, step: state.step })
+  useEffect(() => {
+    if (previous.current.id !== id || previous.current.step !== state.step) {
+      body.current?.querySelector('h3')?.focus({ preventScroll: true })
+      body.current?.scrollIntoView({ block: 'nearest' })
+    }
+    previous.current = { id, step: state.step }
+  }, [id, state.step])
   const baseline = lessonConfig(lesson, 'baseline')
   const intervention = lessonConfig(lesson, 'intervention')
   const rows = compareSettings(baseline, intervention)
@@ -69,7 +78,15 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           <button type="button" onClick={() => setConfirmReset(false)}>Cancel</button>
         </> : <button type="button" onClick={() => setConfirmReset(true)}>Reset saved lesson progress</button>}
       </div>}
-      <div className="panel lesson-panel">
+      <div className="learn-layout">
+        <nav className="lesson-index" aria-label="Guided experiments">
+          {lessons.map((item) => <a key={item.id} href={routeHref('learn', item.id)}
+            aria-current={item.id === id ? 'page' : undefined} data-lesson={item.id}>
+            {item.title}
+            {progress[item.id]?.completed && <small>Completed</small>}
+          </a>)}
+        </nav>
+        <div className="lesson-panel" data-lesson={id}>
         <label className="lesson-picker">Guided experiment
           <select value={id} onChange={(event) => window.location.hash = routeHref('learn', event.currentTarget.value)}>
             {lessons.map((item) => <option key={item.id} value={item.id}>
@@ -77,7 +94,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             </option>)}
           </select>
         </label>
-        <div className="lesson-heading"><h3>{lesson.title}</h3><p>{lesson.objective}</p></div>
+        <div className="lesson-heading"><h2>{lesson.title}</h2><p>{lesson.objective}</p></div>
         {state.previousCrowding && <details>
           <summary>Results from the earlier crowding setup</summary>
           <p>The earlier exercise used six initial infections in both communities. Your notes are preserved. Run the updated experiment to compare communities with the same initial infectious share.</p>
@@ -92,9 +109,9 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
               disabled={index > state.unlocked} onClick={() => onProgress(id, visitStep(state, index))}>{step}</button>
           </li>)}
         </ol>
-        <div className="lesson-body" key={`${id}-${state.step}`}>
+        <div className="lesson-body" ref={body} key={`${id}-${state.step}`}>
           {state.step === 0 && <>
-            <h4>{lesson.question}</h4>
+            <h3 tabIndex={-1}>{lesson.question}</h3>
             <p>{lesson.background}</p>
             <details><summary>Scientific references</summary>
               {lesson.references.length ? <ul>{lesson.references.map((reference) =>
@@ -103,7 +120,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             </details>
           </>}
           {state.step === 1 && <>
-            <h4>What do you predict?</h4><p>{lesson.question}</p>
+            <h3 tabIndex={-1}>What do you predict?</h3><p>{lesson.question}</p>
             <div className="lesson-actions">
               {lessonHypotheses(lesson).map((choice) =>
                 <button key={choice} type="button" aria-pressed={choice === state.hypothesis}
@@ -113,7 +130,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
               onChange={(event) => update({ hypothesis: event.currentTarget.value })} /></label>
           </>}
           {state.step === 2 && <>
-            <h4>Set up the comparison</h4>
+            <h3 tabIndex={-1}>Set up the comparison</h3>
             <dl className="lesson-design">
               <div><dt>Change</dt><dd>{lesson.variable}</dd></div>
               <div><dt>Measure</dt><dd>{lesson.dependent}</dd></div>
@@ -139,7 +156,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             <p>{state.repeated ? 'Paired trials recorded.' : `${Object.keys(state.results).length} of 2 simulator conditions recorded.`}</p>
           </>}
           {state.step === 3 && <>
-            <h4>Record what happened</h4>
+            <h3 tabIndex={-1}>Record what happened</h3>
             {Object.keys(state.results).length > 0 && <ResultTable title="Simulator runs" results={state.results} normalized={normalized} />}
             {state.repeated && <ResultTable title="Mean outcomes across trials" results={state.repeated} normalized={normalized} />}
             {id === 'flatten' && state.repeated && <p>Use the active-infections curves in Experiment Lab to inspect peak timing across trials.</p>}
@@ -149,7 +166,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
               onChange={(event) => update({ observations: event.currentTarget.value })} /></label>
           </>}
           {state.step === 4 && <>
-            <h4>Reflect on the evidence</h4>
+            <h3 tabIndex={-1}>Reflect on the evidence</h3>
             <ul>{lesson.reflection.map((question) => <li key={question}>{question}</li>)}</ul>
             <label>Your reflection<textarea rows={4} maxLength={4000} value={state.reflection}
               onChange={(event) => update({ reflection: event.currentTarget.value })} /></label>
@@ -162,6 +179,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
               {state.step < 4 ? 'Continue' : state.completed ? 'Lesson completed' : 'Complete lesson'}
             </button>
           </div>
+        </div>
         </div>
       </div>
     </section>

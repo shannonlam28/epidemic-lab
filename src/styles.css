@@ -300,7 +300,7 @@ p.scenario-error { color: #fda4af; }
 .lesson-steps { padding-bottom: .85rem; border-bottom: 1px solid var(--line); }
 .lesson-steps button[aria-current], .lesson-actions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .lesson-body { display: grid; gap: .85rem; margin-top: 1rem; }
-.lesson-body h4 { font-weight: 700; font-size: 1.15rem; }
+.lesson-body h3 { font-weight: 700; font-size: 1.15rem; }
 .lesson-body details summary { cursor: pointer; color: var(--accent); }
 .lesson-body ul { padding-left: 1.15rem; list-style: disc; color: var(--muted); }
 .lesson-body textarea { color: #eaf1fa; background: #0b1424; border: 1px solid #3d566e; border-radius: .4rem; padding: .6rem; }
@@ -344,4 +344,147 @@ p.scenario-error { color: #fda4af; }
   .site-header .shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; padding-block: .55rem .3rem; }
   .site-header nav { flex-wrap: wrap; gap: .2rem !important; }
   .site-header nav a { padding-inline: .55rem; }
+}
+
+/* Exhibit typography and shared instrument surfaces. */
+:root { --canvas-bg: #0b1424; --line: #2a3b52; --control-line: #516a86; }
+.shell { width: min(88rem, calc(100% - 4rem)); }
+h1, h2, h3 { text-wrap: balance; }
+h2 { font-size: 1.3rem; letter-spacing: -.015em; }
+button, select, .seed, textarea,
+.scenario-save-form input, .experiment-run-controls input, .experiment-result-actions input {
+  border-radius: .25rem;
+}
+button, select { min-height: 2.5rem; }
+button, select, input, textarea { border-color: var(--control-line); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.panel { border-radius: .35rem; }
+.page-intro { padding: 1.15rem 0 .95rem; }
+.page-intro h1 { font-size: clamp(1.9rem, 3.8vw, 2.65rem); letter-spacing: -.04em; }
+.page-intro p { margin-top: .3rem; max-width: 68ch; }
+.site-header .shell { min-height: 3.4rem; }
+.site-header .brand { font-size: 1.1rem; letter-spacing: -.025em; }
+.site-header .brand span { margin: 0; }
+.site-header nav { gap: .25rem; padding: 0 .15rem; scrollbar-width: thin; }
+.site-header nav a { padding: .7rem .68rem .55rem; border-bottom: 2px solid transparent; border-radius: 0; }
+.site-header nav a[aria-current="page"] { background: transparent; border-color: var(--accent); }
+.site-header nav a:focus-visible { outline-offset: -2px; }
+.chart-placeholder { display: grid; align-content: center; min-height: 14rem; color: var(--muted); padding: 1rem; }
+.metric-info { min-height: 1.65rem; width: 1.65rem; height: 1.65rem; border-radius: .25rem; }
+.metric dt:hover .metric-tooltip { visibility: hidden; pointer-events: none; }
+.metric .info-tip:hover .metric-tooltip, .metric .info-tip:focus-within .metric-tooltip { visibility: visible; pointer-events: auto; }
+.metric .info-tip[data-dismissed="true"] .metric-tooltip { visibility: hidden; pointer-events: none; }
+
+/* Workspace prioritizes the live field and keeps its controls above the plot. */
+.workspace-intro { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem 1rem; }
+.workspace-intro h1 { font-size: clamp(1.65rem, 3vw, 2.15rem); }
+.workspace-intro a, .action-link { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+.workspace-intro a { margin-inline-start: auto; font-size: .9rem; }
+.lab-grid { gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(17rem, .32fr); }
+.field-instrument .panel-heading { padding-block: .75rem .45rem; }
+.field-instrument .playback { padding-block: .35rem .7rem; border-top: 0; }
+.field-instrument .field { background-size: 32px 32px; }
+.field-instrument canvas { height: clamp(15.5rem, min(59svh, 46vw), 36rem); }
+.field-instrument .legend { font-variant-numeric: tabular-nums; }
+.vaccination-legend { padding-inline-start: .8rem; border-inline-start: 1px solid var(--line); }
+.setup { background: transparent; padding: .85rem .95rem; }
+.setup > p { margin-bottom: .7rem; }
+.setup label span { white-space: nowrap; }
+.setup input[type="range"] { height: 1.5rem; }
+.setup input[type="range"]::-webkit-slider-thumb { width: 1rem; height: 1rem; margin-top: -.35rem; }
+.setup input[type="range"]::-moz-range-thumb { width: 1rem; height: 1rem; }
+.settings-section summary { min-height: 2rem; }
+.outbreak-readout, .save-run { background: transparent; border-inline: 0; border-radius: 0; }
+.save-run { border-bottom: 0; }
+
+/* Analysis surfaces share a quiet axis and table hierarchy. */
+.scenario-panel, .experiment-panel { background: transparent; border-inline: 0; border-radius: 0; }
+.compare-change-summary { display: flex; flex-wrap: wrap; gap: .3rem .75rem; padding: 0 1.25rem .85rem; }
+.compare-change-summary strong, .compare-parameters summary, .experiment-variation summary { color: var(--accent); }
+.compare-plot { height: clamp(16rem, 37vw, 28rem); }
+.exhibit-empty { padding: clamp(1.4rem, 4vw, 3rem) 1.25rem; }
+.exhibit-empty p { margin: .4rem 0 .85rem; }
+.comparison-results td { font-variant-numeric: tabular-nums; }
+.chart-units { padding: .15rem; border-radius: .25rem; }
+.chart-units button { min-height: 2.15rem; }
+.experiment-variation { margin-top: 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+.experiment-variation summary, .compare-parameters summary { cursor: pointer; font-weight: 650; }
+.experiment-charts > figure:first-of-type { padding-top: .35rem; margin-top: .45rem; border-top: 0; }
+.experiment-charts > figure:first-of-type .experiment-plot { height: clamp(15rem, 33vw, 24rem); }
+
+/* Learn uses a small index and one active exhibit. */
+.learn-layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); gap: clamp(1rem, 4vw, 4rem); align-items: start; }
+.lesson-index { display: grid; border-top: 1px solid var(--line); }
+.lesson-index a { display: grid; gap: .15rem; border-bottom: 1px solid var(--line); padding: .7rem .85rem; border-inline-start: 2px solid transparent; }
+.lesson-index a[aria-current="page"] { border-inline-start-color: var(--lesson-accent); background: #101b2c; color: #eaf1fa; }
+.lesson-index small { font-size: .8rem; color: var(--muted); }
+.lesson-picker { display: none; }
+.lesson-panel { margin: 0; padding: 0 0 1.5rem; min-width: 0; }
+.lesson-heading { margin-top: 0; border-top: 2px solid var(--lesson-accent); padding-top: .8rem; }
+.lesson-heading h2 { font-size: clamp(1.4rem, 3vw, 2.15rem); }
+.lesson-steps button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding-inline: .55rem; }
+.lesson-steps button[aria-current] { border-bottom-color: var(--accent); }
+.lesson-body h3 { font-size: clamp(1.2rem, 2.6vw, 1.65rem); line-height: 1.25; max-width: 34ch; }
+.lesson-body h3:focus { outline: none; }
+.lesson-body { scroll-margin-top: 6rem; }
+[data-lesson="flatten"] { --lesson-accent: #82e2ce; }
+[data-lesson="immunity"] { --lesson-accent: #c4a1ff; }
+[data-lesson="timing"] { --lesson-accent: #f5c48c; }
+[data-lesson="crowding"] { --lesson-accent: #82b9f9; }
+[data-lesson="chance"] { --lesson-accent: #b1c5e0; }
+[data-lesson="layers"] { --lesson-accent: #a6d999; }
+
+/* Model is set as a reference article with a contents rail. */
+.model-layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 76ch); gap: clamp(1rem, 4vw, 4rem); align-items: start; }
+.model-contents { position: sticky; top: 4.5rem; display: grid; gap: .15rem; text-align: left; border-top: 1px solid var(--line); padding-top: .7rem; }
+.model-contents h2 { color: #eaf1fa; font-size: .95rem; padding-left: .5rem; }
+.model-contents button { border: 0; text-align: start; padding: .35rem .5rem; }
+.model-sections h2 { scroll-margin-top: 6rem; }
+.model-sections h2:focus { outline: none; }
+.sir-states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+.sir-states li { position: relative; border: 0; border-top: 2px solid currentColor; border-radius: 0; padding: .45rem 0; align-items: baseline; flex-wrap: wrap; }
+.sir-states strong { font-size: 1.35rem; }
+.sir-states span { color: #eaf1fa; font-size: .875rem; }
+.sir-states li:not(:last-child)::after { content: '→' / ''; position: absolute; right: -.85rem; top: .45rem; color: var(--muted); }
+.state-s { color: #60a5fa; }
+.state-i { color: #fb7185; }
+.state-r { color: #4ade80; }
+.model-equation { margin: 1rem 0; padding: .65rem .9rem; background: var(--canvas-bg); border-left: 2px solid var(--accent); }
+.model-equation p { margin: 0; color: #eaf1fa; font-size: clamp(1.1rem, 2vw, 1.35rem); font-family: Georgia, serif; }
+.model-equation figcaption { color: var(--muted); font-size: .9rem; margin-top: .3rem; }
+.model-mechanics { grid-template-columns: 1fr; gap: 0; }
+.model-mechanics > div { display: grid; grid-template-columns: minmax(7.5rem, .3fr) 1fr; gap: .7rem; border-bottom: 1px solid var(--line); padding: .5rem 0; }
+.model-mechanics dd { margin: 0; }
+
+@media (max-width: 760px) {
+  .shell { width: calc(100% - 2rem); }
+  .lab-grid, .learn-layout, .model-layout { grid-template-columns: minmax(0, 1fr); }
+  .lab-grid .setup, .lab-grid .outbreak-readout, .lab-grid .chart-loading { grid-column: auto; grid-row: auto; }
+  .lesson-index { display: none; }
+  .lesson-picker { display: grid; margin-bottom: 1rem; }
+  .model-contents { position: static; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .model-contents h2 { grid-column: 1 / -1; }
+  .field-instrument canvas { height: clamp(13rem, 58vw, 24rem); }
+  .vaccination-legend { padding-inline-start: 0; border: 0; }
+  .workspace-intro a { margin-inline-start: 0; }
+}
+@media (max-width: 650px) {
+  .site-header .shell { gap: .15rem; padding-block: .4rem .1rem; min-height: 0; }
+  .site-header nav { flex-wrap: nowrap; }
+  .site-header nav a { padding: .47rem .55rem; }
+  .lesson-body, .model-sections h2 { scroll-margin-top: 6.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+.experiment-run-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem 1rem; }
+.text-action { color: var(--accent); border: 0; padding: .25rem .35rem; text-decoration: underline; text-underline-offset: .2em; }
+.experiment-result > h3 { scroll-margin-top: 6rem; }
+.experiment-result > h3:focus { outline: none; }
+@media (max-width: 650px) {
+  .site-header nav a { padding-inline: .35rem; font-size: .82rem; }
 }

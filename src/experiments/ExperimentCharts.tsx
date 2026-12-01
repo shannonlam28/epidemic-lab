@@ -1,5 +1,5 @@
 import { MeasuredChart } from '../MeasuredChart'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts'
 import type { ExperimentResult } from './runner'
 import { distribution, histogram, meanCurves } from './statistics'
@@ -9,7 +9,7 @@ const axis = '#a4b2c8'
 const tooltip = { background: '#101b2c', border: '1px solid #3d566e', borderRadius: 8 }
 const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
-export default function ExperimentCharts({ result }: { result: ExperimentResult }) {
+export default function ExperimentCharts({ result, children }: { result: ExperimentResult; children: ReactNode }) {
   const { input, pairs } = result
   const [units, setUnits] = useState<boolean | null>(null)
   const unequal = input.baseline.population !== input.intervention.population
@@ -35,7 +35,7 @@ export default function ExperimentCharts({ result }: { result: ExperimentResult 
   return (
     <div className="experiment-charts">
       <div className="compare-chart-heading">
-        <h3>Outcome distributions</h3>
+        <h3>Outbreak trajectories</h3>
         {!unequal && <div className="chart-units" role="group" aria-label="Experiment chart units">
           <button type="button" aria-pressed={!percent} onClick={() => setUnits(false)}>Count</button>
           <button type="button" aria-pressed={percent} onClick={() => setUnits(true)}>Percent</button>
@@ -45,6 +45,35 @@ export default function ExperimentCharts({ result }: { result: ExperimentResult 
         <li><span className="compare-swatch baseline" />Baseline</li>
         <li><span className="compare-swatch intervention" />Intervention</li>
       </ul>
+      <figure>
+        <h4>Mean active infections over time</h4>
+        <div className="experiment-plot">
+          <MeasuredChart>
+            <ComposedChart data={data.curves} title="Mean active infections with 5th to 95th percentile bands"
+              margin={{ top: 10, right: 18, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
+              <XAxis type="number" dataKey="day" domain={[0, Math.max(1, data.curves.length - 1)]}
+                allowDecimals={false} stroke={axis} tick={{ fontSize: 12 }} height={42}
+                label={{ value: 'Simulated day', position: 'insideBottom', fill: axis }} />
+              <YAxis domain={[0, percent ? 100 : 'auto']} stroke={axis} tick={{ fontSize: 12 }} width={52}
+                tickFormatter={(value) => `${value}${unit}`} />
+              <Tooltip isAnimationActive={false} labelFormatter={(day) => `Day ${day}`}
+                formatter={(value) => Array.isArray(value) ? value.map((v) => `${format.format(Number(v))}${unit}`).join('–')
+                  : `${format.format(Number(value))}${unit}`}
+                contentStyle={tooltip} labelStyle={{ color: '#eaf1fa' }} />
+              <Area dataKey="baselineBand" name="Baseline 5th–95th percentile" stroke="none" fill={colors.baseline} fillOpacity={0.18} isAnimationActive={false} />
+              <Area dataKey="interventionBand" name="Intervention 5th–95th percentile" stroke="none" fill={colors.intervention} fillOpacity={0.18} isAnimationActive={false} />
+              <Line dataKey="baselineMean" name="Baseline mean" stroke={colors.baseline} strokeWidth={3} dot={data.curves.length === 1} isAnimationActive={false} />
+              <Line dataKey="interventionMean" name="Intervention mean" stroke={colors.intervention} strokeWidth={2}
+                strokeDasharray="6 4" dot={data.curves.length === 1} isAnimationActive={false} />
+            </ComposedChart>
+          </MeasuredChart>
+        </div>
+        <figcaption>Shading shows the 5th to 95th percentiles at each day. Completed trials contribute zero after their last recovery.</figcaption>
+      </figure>
+      {children}
+      <details className="experiment-variation">
+        <summary>Variation across trials</summary>
       <figure>
         <h4>{cumulativeTitle} · Histogram</h4>
         <div className="experiment-plot">
@@ -87,32 +116,7 @@ export default function ExperimentCharts({ result }: { result: ExperimentResult 
         </div>
         <figcaption>The box spans the middle half of trials, the center line marks the median, and the whiskers show the minimum and maximum.</figcaption>
       </figure>
-      <figure>
-        <h4>Mean active infections over time</h4>
-        <div className="experiment-plot">
-          <MeasuredChart>
-            <ComposedChart data={data.curves} title="Mean active infections with 5th to 95th percentile bands"
-              margin={{ top: 10, right: 18, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
-              <XAxis type="number" dataKey="day" domain={[0, Math.max(1, data.curves.length - 1)]}
-                allowDecimals={false} stroke={axis} tick={{ fontSize: 12 }} height={42}
-                label={{ value: 'Simulated day', position: 'insideBottom', fill: axis }} />
-              <YAxis domain={[0, percent ? 100 : 'auto']} stroke={axis} tick={{ fontSize: 12 }} width={52}
-                tickFormatter={(value) => `${value}${unit}`} />
-              <Tooltip isAnimationActive={false} labelFormatter={(day) => `Day ${day}`}
-                formatter={(value) => Array.isArray(value) ? value.map((v) => `${format.format(Number(v))}${unit}`).join('–')
-                  : `${format.format(Number(value))}${unit}`}
-                contentStyle={tooltip} labelStyle={{ color: '#eaf1fa' }} />
-              <Area dataKey="baselineBand" name="Baseline 5th–95th percentile" stroke="none" fill={colors.baseline} fillOpacity={0.18} isAnimationActive={false} />
-              <Area dataKey="interventionBand" name="Intervention 5th–95th percentile" stroke="none" fill={colors.intervention} fillOpacity={0.18} isAnimationActive={false} />
-              <Line dataKey="baselineMean" name="Baseline mean" stroke={colors.baseline} strokeWidth={3} dot={data.curves.length === 1} isAnimationActive={false} />
-              <Line dataKey="interventionMean" name="Intervention mean" stroke={colors.intervention} strokeWidth={2}
-                strokeDasharray="6 4" dot={data.curves.length === 1} isAnimationActive={false} />
-            </ComposedChart>
-          </MeasuredChart>
-        </div>
-        <figcaption>Shading shows the 5th to 95th percentiles at each day. Completed trials contribute zero after their last recovery.</figcaption>
-      </figure>
+      </details>
     </div>
   )
 }

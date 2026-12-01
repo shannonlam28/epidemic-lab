@@ -200,6 +200,7 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
   }
 
   const guide = guidedRequest ?? lastGuide
+  const resultsHeading = useRef<HTMLHeadingElement>(null)
 
   return (
     <section id="experiment" className="compare-workspace experiment-workspace" aria-labelledby="experiment-title">
@@ -246,7 +247,13 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
           <progress id="experiment-progress" max={trials} value={progress} />
           <button type="button" onClick={cancel}>Cancel experiment</button>
         </div>}
-        {notice && <p className="experiment-notice" role="status">{notice}</p>}
+        {notice && <div className="experiment-notice experiment-run-status">
+          <p role="status">{notice}</p>
+          {result && !running && <button type="button" className="text-action" onClick={() => {
+            resultsHeading.current?.focus({ preventScroll: true })
+            resultsHeading.current?.scrollIntoView({ block: 'start' })
+          }}>View results</button>}
+        </div>}
         {saved.error && <p className="scenario-error experiment-notice" role="alert">{saved.error}</p>}
         {saved.entries.length > 0 && <label className="experiment-saved">View a saved experiment
           <select value="" disabled={running} onChange={(event) => {
@@ -258,16 +265,19 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
           </select>
         </label>}
         {result && <div className="experiment-result">
-          <h3>Completed experiment results</h3>
+          <h3 ref={resultsHeading} tabIndex={-1}>Completed experiment results</h3>
           {running && <p>Showing the previous experiment while the new trials run.</p>}
-          <ParameterTable baseline={result.input.baseline} intervention={result.input.intervention} seed={result.input.masterSeed} />
-          <div className="experiment-result-actions">
-            <label>Result name<input value={name} maxLength={60} onChange={(event) => setName(event.currentTarget.value)} /></label>
-            <button type="button" disabled={!name.trim()} onClick={save}>Save experiment</button>
-            <button type="button" onClick={() => download('trials')}>Export trials CSV</button>
-            <button type="button" onClick={() => download('summary')}>Export summary CSV</button>
-          </div>
           <ExperimentResults result={result} />
+          <details className="experiment-variation">
+            <summary>Save or export results</summary>
+            <div className="experiment-result-actions">
+              <label>Result name<input value={name} maxLength={60} onChange={(event) => setName(event.currentTarget.value)} /></label>
+              <button type="button" disabled={!name.trim()} onClick={save}>Save experiment</button>
+              <button type="button" onClick={() => download('trials')}>Export trials CSV</button>
+              <button type="button" onClick={() => download('summary')}>Export summary CSV</button>
+            </div>
+          </details>
+          <ParameterTable baseline={result.input.baseline} intervention={result.input.intervention} seed={result.input.masterSeed} />
         </div>}
         {!result && !running && <p className="experiment-notice">Runs stop after the last recovery or at day {maxDays}.</p>}
       </div>

@@ -54,6 +54,14 @@ export function App() {
     previousPage.current = route.page
     const title = pages.find(([id]) => id === route.page)?.[1]
     document.title = title + ' · Epidemic Lab'
+    const navigation = document.querySelector('.site-header nav')
+    const activeLink = navigation?.querySelector('[aria-current="page"]')
+    if (navigation && activeLink && navigation.scrollWidth > navigation.clientWidth) {
+      const rail = navigation.getBoundingClientRect()
+      const link = activeLink.getBoundingClientRect()
+      if (link.left < rail.left) navigation.scrollLeft += link.left - rail.left
+      if (link.right > rail.right) navigation.scrollLeft += link.right - rail.right
+    }
     if (route.page === 'workspace' && route.detail === 'save') {
       document.getElementById('save-run-title')?.scrollIntoView()
     } else if (pageChanged) {
@@ -199,7 +207,7 @@ export function App() {
     <>
       <header className="site-header">
         <div className="shell">
-          <a className="brand" href={routeHref('workspace')}><span aria-hidden="true">✳</span> Epidemic Lab</a>
+          <a className="brand" href={routeHref('workspace')}>Epidemic<span> Lab</span></a>
           <nav aria-label="Main navigation">
             {pages.map(([id, label]) => <a key={id} href={routeHref(id)} aria-current={route.page === id ? 'page' : undefined}>
               {label}
@@ -213,6 +221,7 @@ export function App() {
         <header className="page-intro workspace-intro">
           <h1>Workspace</h1>
           <p>Watch an outbreak unfold as individuals move, meet, and recover.</p>
+          <a href={routeHref('learn')}>Try a guided experiment</a>
         </header>
 
         {guidedRun && <div className="lesson-handoff" role="status">
@@ -225,28 +234,18 @@ export function App() {
           </div>
         </div>}
         <div className="lab-grid">
-          <section className="panel" aria-labelledby="field-title">
+          <section className="panel field-instrument" aria-labelledby="field-title">
             <div className="panel-heading">
               <h2 id="field-title">Population field</h2>
               <div className="field-status">
                 <span role="status" className={ended ? 'outbreak-ended' : 'outbreak-status'}>
-                  {ended ? 'Outbreak ended' : !hasOutbreak ? 'No initial infections' : ''}
+                  {ended ? 'Run complete' : !hasOutbreak ? 'No initial infections' : ''}
                 </span>
                 <span className="day">Day <strong>{(tick / STEPS_PER_DAY).toFixed(1)}</strong></span>
               </div>
             </div>
-            <div className="field">
-              <PopulationCanvas snapshot={snapshot} />
-            </div>
-            <dl className="legend flex flex-wrap gap-x-7 gap-y-2">
-              <div><dt><span className="dot susceptible" />Susceptible</dt><dd>{counts.susceptible}</dd></div>
-              <div><dt><span className="dot infectious" />Infectious</dt><dd>{counts.infectious}</dd></div>
-              <div><dt><span className="dot recovered" />Recovered</dt><dd>{counts.recovered}</dd></div>
-              <div className="vaccination-legend"><dt><span className="dot vaccinated-ring" />Vaccinated (ring)</dt><dd>{interventionCounts.vaccinated}</dd></div>
-              <div><dt><span className="isolated-marker" />Isolated (square)</dt><dd>{interventionCounts.isolated}</dd></div>
-            </dl>
             <div className="playback">
-              {ended ? <span className="outbreak-ended">Run complete</span> : <button className="primary" type="button" disabled={!seedValid || !hasOutbreak}
+              {!ended && <button className="primary" type="button" disabled={!seedValid || !hasOutbreak}
                 onClick={() => setRunning(!running)}>{running ? 'Pause' : tick > 0 ? 'Resume' : 'Start'}</button>}
               <button type="button" onClick={() => {
                 setSeedText(String(setup.seed))
@@ -260,12 +259,22 @@ export function App() {
                   <option value="4">4×</option>
                 </select>
               </label>
-              <span id="speed-help" className="setting-help playback-help">Speed changes how quickly simulated time passes.</span>
+              <span id="speed-help" className="sr-only">Speed changes how quickly simulated time passes.</span>
             </div>
+            <div className="field">
+              <PopulationCanvas snapshot={snapshot} />
+            </div>
+            <dl className="legend flex flex-wrap gap-x-7 gap-y-2">
+              <div><dt><span className="dot susceptible" />Susceptible</dt><dd>{counts.susceptible}</dd></div>
+              <div><dt><span className="dot infectious" />Infectious</dt><dd>{counts.infectious}</dd></div>
+              <div><dt><span className="dot recovered" />Recovered</dt><dd>{counts.recovered}</dd></div>
+              <div className="vaccination-legend"><dt><span className="dot vaccinated-ring" />Vaccinated (ring)</dt><dd>{interventionCounts.vaccinated}</dd></div>
+              <div><dt><span className="isolated-marker" />Isolated (square)</dt><dd>{interventionCounts.isolated}</dd></div>
+            </dl>
           </section>
 
           <aside className="panel setup" aria-label="Simulation settings">
-            <p>Pause to edit settings. Changes return the run to day zero.</p>
+            <p>{running ? 'Pause to edit settings.' : 'Changes start a new run at day zero.'}</p>
             <fieldset disabled={running || !!guidedRun} className="setup-groups" aria-label="Simulation parameters">
               <details className="settings-section" open>
                 <summary>Outbreak settings</summary>
@@ -303,7 +312,7 @@ export function App() {
             </fieldset>
           </aside>
 
-          <Suspense fallback={<p className="chart-loading" role="status">Loading population graph…</p>}>
+          <Suspense fallback={<p className="chart-loading chart-placeholder" role="status">Loading population graph…</p>}>
             <OutbreakReadout history={history} metrics={metrics} population={snapshot.agents.length}
               interventions={interventionCounts} />
           </Suspense>

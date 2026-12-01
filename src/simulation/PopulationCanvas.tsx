@@ -36,6 +36,7 @@ export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
       context.strokeStyle = '#345171'
       context.strokeRect(left, top, FIELD.width * scale, FIELD.height * scale)
 
+      const densityScale = Math.min(1, Math.max(0.68, Math.sqrt(250 / agents.current.length) * Math.min(1, width / 420)))
       for (const agent of agents.current) {
         const x = left + agent.x * scale
         const y = top + agent.y * scale
@@ -47,7 +48,7 @@ export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
         }
         context.beginPath()
         context.fillStyle = colors[agent.health]
-        context.arc(x, y, agent.health === 'infectious' ? 3.8 : 2.7, 0, Math.PI * 2)
+        context.arc(x, y, (agent.health === 'infectious' ? 3.8 : 2.7) * densityScale, 0, Math.PI * 2)
         context.fill()
         if (agent.isolated) {
           context.strokeStyle = '#eaf1fa'
