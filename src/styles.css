@@ -267,6 +267,9 @@ p.scenario-error { color: #fda4af; }
 .experiment-run-controls > label, .experiment-result-actions > label { min-width: 0; }
 #experiment-seed-help { font-size: .88rem; max-width: 68ch; }
 .experiment-notice, .experiment-progress, .experiment-saved { border-top: 1px solid var(--line); padding: .75rem 1.25rem; }
+.experiment-saved h3 { color: #eaf1fa; font-weight: 700; }
+.experiment-saved label { display: grid; gap: .3rem; min-width: 0; }
+.experiment-saved-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .experiment-saved select { width: min(100%, 32rem); }
 .experiment-progress { display: grid; gap: .5rem; }
 .experiment-progress progress { width: min(100%, 35rem); accent-color: var(--accent); }

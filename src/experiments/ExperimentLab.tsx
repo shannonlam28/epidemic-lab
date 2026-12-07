@@ -10,7 +10,9 @@ import { ExperimentResults } from './ExperimentResults'
 import { experimentEducation } from './education'
 import { experimentCsv } from './exports'
 import { FOLLOW_UP_OPTIONS, MAX_DAYS, TRIAL_OPTIONS, type ExperimentInput, type ExperimentResult, type ExperimentSettings } from './runner'
-import { readExperiments, saveExperiment, type SavedExperiment } from './storage'
+import {
+  EXPERIMENT_STORAGE_KEY, inspectExperiments, manageExperiments, saveExperiment, type SavedExperiment,
+} from './storage'
 import { startExperiment } from './workerClient'
 
 function configuration({ population, initialInfectious, transmissionProbability, infectiousDays, interventions }: Omit<SimulationConfig, 'seed'>): ExperimentSettings {
@@ -82,6 +84,20 @@ function ParameterTable({ baseline, intervention, seed }: {
   )
 }
 
+function loadLibrary() {
+  try { return inspectExperiments(window.localStorage) }
+  catch { return null }
+}
+
+function downloadFile(contents: string, type: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([contents], { type }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export default function ExperimentLab({ defaults, current, scenarios, guidedRequest, onGuidedFinish }: {
   defaults: SimulationConfig
   current: SimulationConfig
@@ -101,13 +117,22 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
   const [result, setResult] = useState<ExperimentResult | null>(null)
   const [notice, setNotice] = useState('')
   const [name, setName] = useState('')
-  const [saved, setSaved] = useState(() => {
-    try { return { entries: readExperiments(window.localStorage), error: '' } }
-    catch { return { entries: [], error: 'Saved experiments could not be read from this browser.' } }
-  })
+  const [library, setLibrary] = useState(loadLibrary)
+  const [storageError, setStorageError] = useState('')
+  const [selectedId, setSelectedId] = useState('')
+  const libraryHeading = useRef<HTMLHeadingElement>(null)
+  const selected = library?.entries.find(({ id }) => id === selectedId)
   const stop = useRef<(() => void) | null>(null)
   const seedValid = /^\d+$/.test(seed) && Number(seed) <= 0xffffffff
   const running = progress !== null
+
+  useEffect(() => {
+    function refresh(event: StorageEvent) {
+      if (event.key === EXPERIMENT_STORAGE_KEY || event.key === null) setLibrary(loadLibrary())
+    }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
 
   useEffect(() => () => stop.current?.(), [])
 
@@ -175,11 +200,17 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
     if (!result || !name.trim()) return
     try {
       const entry = { id: crypto.randomUUID(), name: name.trim(), result }
-      setSaved({ entries: saveExperiment(window.localStorage, entry), error: '' })
+      saveExperiment(window.localStorage, entry)
+      setLibrary(loadLibrary())
+      setStorageError('')
+      setSelectedId(entry.id)
       setName('')
       setNotice(`Saved “${entry.name}” in this browser.`)
-    } catch {
-      setSaved({ ...saved, error: 'Could not save the experiment. Browser storage may be full or unavailable.' })
+    } catch (error) {
+      setLibrary(loadLibrary())
+      setStorageError(error instanceof DOMException && error.name === 'QuotaExceededError'
+        ? 'Browser storage is full. Delete a saved experiment below, then try saving again.'
+        : 'Could not save the experiment. Check the saved experiment library and try again.')
     }
   }
 
@@ -189,14 +220,25 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
     setNotice(`Viewing saved experiment “${entry.name}”.`)
   }
 
+  function manage(action: Parameters<typeof manageExperiments>[2], question: string, message: string) {
+    if (!library || !window.confirm(question)) return
+    try {
+      manageExperiments(window.localStorage, library.raw, action)
+      setSelectedId('')
+      setStorageError('')
+      setNotice(message)
+      libraryHeading.current?.focus()
+    } catch (error) {
+      setStorageError(error instanceof DOMException
+        ? 'Could not update saved experiments. Browser storage may be full or unavailable. Your original data is still available if the browser permits access.'
+        : error instanceof Error ? error.message : 'Could not update saved experiments.')
+    } finally {
+      setLibrary(loadLibrary())
+    }
+  }
+
   function download(kind: 'trials' | 'summary') {
-    if (!result) return
-    const url = URL.createObjectURL(new Blob([experimentCsv(result, kind)], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `epidemic-lab-${kind}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    if (result) downloadFile(experimentCsv(result, kind), 'text/csv;charset=utf-8', `epidemic-lab-${kind}.csv`)
   }
 
   const guide = guidedRequest ?? lastGuide
@@ -254,16 +296,53 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
             resultsHeading.current?.scrollIntoView({ block: 'start' })
           }}>View results</button>}
         </div>}
-        {saved.error && <p className="scenario-error experiment-notice" role="alert">{saved.error}</p>}
-        {saved.entries.length > 0 && <label className="experiment-saved">View a saved experiment
-          <select value="" disabled={running} onChange={(event) => {
-            const entry = saved.entries.find(({ id }) => id === event.currentTarget.value)
-            if (entry) openSaved(entry)
-          }}>
-            <option value="">Choose a saved result</option>
-            {saved.entries.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>}
+        <section className="experiment-saved" aria-labelledby="saved-experiments-title">
+          <h3 id="saved-experiments-title" ref={libraryHeading} tabIndex={-1}>Saved experiments
+            {library && ` (${library.entries.length}${library.damaged ? ' readable' : ''})`}
+          </h3>
+          {storageError && <p className="scenario-error" role="alert">{storageError}</p>}
+          {!library && <>
+            <p role="alert">Browser storage is unavailable. Check your browser settings and try again.</p>
+            <div className="experiment-saved-actions"><button type="button" onClick={() => {
+              setLibrary(loadLibrary())
+              setStorageError('')
+            }}>Retry storage access</button></div>
+          </>}
+          {library?.damaged && <>
+            <p role="alert">Some saved data could not be read. Download a backup or recover the library to save and delete experiments again.</p>
+            <div className="experiment-saved-actions">
+              <button type="button" onClick={() => {
+                if (library.raw !== null) downloadFile(library.raw, 'text/plain;charset=utf-8', 'epidemic-lab-saved-experiments-backup.txt')
+              }}>Download original data</button>
+              <button type="button" onClick={() => manage({ type: 'recover' },
+                `Recover saved experiments? This keeps ${library.entries.length} readable experiments and permanently removes unreadable data from this browser.`,
+                'Saved experiment library recovered.')}>Recover saved experiments</button>
+            </div>
+          </>}
+          {library && !library.damaged && library.entries.length === 0 && <p>No experiments saved in this browser.</p>}
+          {!!library?.entries.length && <>
+            <label>Choose a saved experiment
+              <select value={selected?.id ?? ''} onChange={(event) => setSelectedId(event.currentTarget.value)}>
+                <option value="">Select an experiment</option>
+                {library.entries.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+            <div className="experiment-saved-actions">
+              <button type="button" disabled={!selected || running} onClick={() => {
+                if (selected) openSaved(selected)
+              }}>Open experiment</button>
+              {!library.damaged && <>
+                <button type="button" disabled={!selected} onClick={() => {
+                  if (selected) manage({ type: 'delete', id: selected.id },
+                    `Delete “${selected.name}” from this browser?`, `Deleted “${selected.name}”.`)
+                }}>Delete selected experiment</button>
+                <button type="button" onClick={() => manage({ type: 'clear' },
+                  `Permanently delete all ${library.entries.length} saved experiments from this browser?`,
+                  'Cleared all saved experiments.')}>Clear all saved experiments</button>
+              </>}
+            </div>
+          </>}
+        </section>
         {result && <div className="experiment-result">
           <h3 ref={resultsHeading} tabIndex={-1}>Completed experiment results</h3>
           {running && <p>Showing the previous experiment while the new trials run.</p>}
@@ -272,7 +351,7 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
             <summary>Save or export results</summary>
             <div className="experiment-result-actions">
               <label>Result name<input value={name} maxLength={60} onChange={(event) => setName(event.currentTarget.value)} /></label>
-              <button type="button" disabled={!name.trim()} onClick={save}>Save experiment</button>
+              <button type="button" disabled={!name.trim() || !library || library.damaged} onClick={save}>Save experiment</button>
               <button type="button" onClick={() => download('trials')}>Export trials CSV</button>
               <button type="button" onClick={() => download('summary')}>Export summary CSV</button>
             </div>
