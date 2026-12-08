@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { LessonIllustration } from './LessonIllustration'
 import { routeHref } from '../navigation/routes'
 import { compareSettings } from '../scenarios/comparison'
 import { lessonConfig, lessonCopy, lessonHypotheses, lessons, steps, type Lesson, type LessonOutcome, type LessonRole } from './content'
@@ -42,20 +43,25 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
   storageBlocked: boolean
   onResetProgress: () => void
 }) {
-  const lesson = lessons.find((item) => item.id === selectedId) ??
+  const selectedLesson = lessons.find((item) => item.id === selectedId)
+  const lesson = selectedLesson ??
     lessons.find((item) => progress[item.id] && !progress[item.id].completed) ?? lessons[0]
   const { id } = lesson
   const [confirmReset, setConfirmReset] = useState(false)
   const state = progress[id] ?? emptyLesson
   const body = useRef<HTMLDivElement>(null)
-  const previous = useRef({ id, step: state.step })
+  const pageHeading = useRef<HTMLHeadingElement>(null)
+  const previous = useRef({ id, selectedId, step: state.step })
   useEffect(() => {
-    if (previous.current.id !== id || previous.current.step !== state.step) {
+    if (previous.current.selectedId !== selectedId) {
+      pageHeading.current?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    } else if (previous.current.id !== id || previous.current.step !== state.step) {
       body.current?.querySelector('h3')?.focus({ preventScroll: true })
       body.current?.scrollIntoView({ block: 'nearest' })
     }
-    previous.current = { id, step: state.step }
-  }, [id, state.step])
+    previous.current = { id, selectedId, step: state.step }
+  }, [id, selectedId, state.step])
   const baseline = lessonConfig(lesson, 'baseline')
   const intervention = lessonConfig(lesson, 'intervention')
   const rows = compareSettings(baseline, intervention)
@@ -65,9 +71,14 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
 
   return (
     <section id="learn" className="compare-workspace learn-workspace" aria-labelledby="learn-title">
-      <div className="compare-heading page-intro">
-        <div><h1 id="learn-title">Learn</h1><p>Ask a question, test it in the lab, and record what the model shows.</p></div>
-        <p>{lessons.filter((item) => progress[item.id]?.completed).length} of {lessons.length} completed</p>
+      <div className={selectedLesson ? 'page-intro active-lesson-intro' : 'compare-heading page-intro'}
+        data-lesson={selectedLesson?.id}>
+        <div>
+          <h1 id="learn-title" tabIndex={-1} ref={pageHeading}>{selectedLesson?.title ?? 'Guided Lessons'}</h1>
+          <p>{selectedLesson?.objective ?? 'Ask a question, test it in the lab, and record what the model shows.'}</p>
+        </div>
+        {selectedLesson ? <LessonIllustration id={selectedLesson.id} /> :
+          <p>{lessons.filter((item) => progress[item.id]?.completed).length} of {lessons.length} completed</p>}
       </div>
       {storageError && <p role="alert">{storageBlocked
         ? 'Saved lesson progress could not be read. The stored value is preserved. New progress stays in this session until you reset.'
@@ -78,8 +89,24 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           <button type="button" onClick={() => setConfirmReset(false)}>Cancel</button>
         </> : <button type="button" onClick={() => setConfirmReset(true)}>Reset saved lesson progress</button>}
       </div>}
-      <div className="learn-layout">
+      {!selectedLesson ? <ul className="lesson-overview" aria-label="All guided lessons">
+        {lessons.map((item) => {
+          const saved = progress[item.id]
+          return <li key={item.id} data-lesson={item.id}>
+            <a className="lesson-entry" href={routeHref('learn', item.id)}>
+              <LessonIllustration id={item.id} />
+              <div className="lesson-entry-copy">
+                <h2>{item.title}</h2>
+                <p>{item.objective}</p>
+                <span className="lesson-entry-status">{saved?.completed ? 'Completed' : saved
+                  ? `In progress · Step ${saved.step + 1} of ${steps.length}` : 'Start lesson'}</span>
+              </div>
+            </a>
+          </li>
+        })}
+      </ul> : <div className="learn-layout">
         <nav className="lesson-index" aria-label="Guided experiments">
+          <a href={routeHref('learn')} className="all-lessons-link">← All guided lessons</a>
           {lessons.map((item) => <a key={item.id} href={routeHref('learn', item.id)}
             aria-current={item.id === id ? 'page' : undefined} data-lesson={item.id}>
             {item.title}
@@ -87,6 +114,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           </a>)}
         </nav>
         <div className="lesson-panel" data-lesson={id}>
+        <a className="mobile-lessons-link action-link" href={routeHref('learn')}>← All guided lessons</a>
         <label className="lesson-picker">Guided experiment
           <select value={id} onChange={(event) => window.location.hash = routeHref('learn', event.currentTarget.value)}>
             {lessons.map((item) => <option key={item.id} value={item.id}>
@@ -94,7 +122,6 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             </option>)}
           </select>
         </label>
-        <div className="lesson-heading"><h2>{lesson.title}</h2><p>{lesson.objective}</p></div>
         {state.previousCrowding && <details>
           <summary>Results from the earlier crowding setup</summary>
           <p>The earlier exercise used six initial infections in both communities. Your notes are preserved. Run the updated experiment to compare communities with the same initial infectious share.</p>
@@ -104,10 +131,20 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             <ResultTable title="Earlier repeated trials" results={state.previousCrowding.repeated} normalized />}
         </details>}
         <ol className="lesson-steps" aria-label="Lesson steps">
-          {steps.map((step, index) => <li key={step}>
-            <button type="button" aria-current={state.step === index ? 'step' : undefined}
-              disabled={index > state.unlocked} onClick={() => onProgress(id, visitStep(state, index))}>{step}</button>
-          </li>)}
+          {steps.map((step, index) => {
+            const current = state.step === index
+            const completed = state.completed || index < state.unlocked
+            const status = current ? 'current' : completed ? 'completed' : 'upcoming'
+            return <li key={step} data-step-status={status}>
+              <button type="button" aria-current={current ? 'step' : undefined}
+                disabled={index > state.unlocked} onClick={() => onProgress(id, visitStep(state, index))}>
+                <span className="lesson-step-number">{index + 1}</span>
+                {step}
+                {status === 'completed' && <span aria-hidden="true" className="lesson-step-check">✓</span>}
+                {status !== 'current' && <span className="sr-only"> ({status})</span>}
+              </button>
+            </li>
+          })}
         </ol>
         <div className="lesson-body" ref={body} key={`${id}-${state.step}`}>
           {state.step === 0 && <>
@@ -181,7 +218,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           </div>
         </div>
         </div>
-      </div>
+      </div>}
     </section>
   )
 }

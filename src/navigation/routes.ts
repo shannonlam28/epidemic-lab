@@ -1,9 +1,9 @@
 export const pages = [
-  ['workspace', 'Workspace'],
+  ['workspace', 'Simulator'],
   ['compare', 'Compare'],
   ['experiment', 'Experiment Lab'],
-  ['learn', 'Learn'],
-  ['model', 'Model'],
+  ['learn', 'Guided Lessons'],
+  ['model', 'The Science'],
 ] as const
 
 export type Page = typeof pages[number][0]

@@ -14,7 +14,7 @@ export function ModelPage() {
   return (
     <article className="model-page" aria-labelledby="model-title">
       <header className="page-intro">
-        <h1 id="model-title">Model</h1>
+        <h1 id="model-title">The Science</h1>
         <p>The rules behind Epidemic Lab’s fictional outbreaks and how to read the results.</p>
       </header>
       <div className="model-layout">
@@ -29,11 +29,16 @@ export function ModelPage() {
         <div className="model-sections">
         <section>
           <h2 id="model-sir" tabIndex={-1}>The SIR model</h2>
-          <ol className="sir-states" aria-label="Disease state progression">
-            <li className="state-s"><strong>S</strong><span>Susceptible</span></li>
-            <li className="state-i"><strong>I</strong><span>Infectious</span></li>
-            <li className="state-r"><strong>R</strong><span>Recovered</span></li>
-          </ol>
+          <figure className="sir-diagram">
+            <svg viewBox="0 0 456 113" role="img" aria-label="Susceptible transitions to infectious, then to recovered">
+              <path d="M107 39h77m-8-6 8 6-8 6m95-6h77m-8-6 8 6-8 6" className="sir-arrows" />
+              <circle cx="64" cy="39" r="29" className="state-s" />
+              <circle cx="228" cy="39" r="29" className="state-i" />
+              <circle cx="392" cy="39" r="29" className="state-r" />
+              <g className="sir-letters" textAnchor="middle"><text x="64" y="48">S</text><text x="228" y="48">I</text><text x="392" y="48">R</text></g>
+              <g className="sir-labels" textAnchor="middle"><text x="64" y="99">Susceptible</text><text x="228" y="99">Infectious</text><text x="392" y="99">Recovered</text></g>
+            </svg>
+          </figure>
           <p>Every person occupies one of three states. Susceptible people may become infectious after an eligible encounter. Infectious people recover after the selected period and remain immune for the run.</p>
           <figure className="model-equation">
             <p><var>S</var> + <var>I</var> + <var>R</var> = <var>N</var></p>

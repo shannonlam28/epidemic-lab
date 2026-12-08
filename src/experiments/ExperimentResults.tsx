@@ -1,3 +1,4 @@
+import { OutcomeSummary } from '../OutcomeSummary'
 import { lazy, Suspense, useMemo } from 'react'
 import type { ExperimentResult } from './runner'
 import { compareMeans, summarize, summarizePairs } from './statistics'
@@ -37,6 +38,10 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
           Incomplete at day {maxDays}: {a.incomplete} baseline and {b.incomplete} intervention.
           Cumulative infections and peaks are outcomes observed through the {maxDays}-day follow-up window.
         </p>}
+        <OutcomeSummary rows={differences.filter(({ unit }) => unit !== 'days').map(({ label, a, b, unit }) => {
+          const suffix = unit === '%' ? '%' : ' people'
+          return { label, baseline: display(a, suffix), intervention: display(b, suffix) }
+        })} />
         <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Experiment statistics">
           <table>
             <thead><tr><th scope="col">Outcome</th><th scope="col">Baseline</th><th scope="col">Intervention</th>

@@ -205,9 +205,14 @@ export function App() {
 
   return (
     <>
+      <a className="skip-link" href="#main-content" onClick={(event) => {
+        event.preventDefault()
+        main.current?.focus()
+        main.current?.scrollIntoView({ block: 'start' })
+      }}>Skip to content</a>
       <header className="site-header">
         <div className="shell">
-          <a className="brand" href={routeHref('workspace')}>Epidemic<span> Lab</span></a>
+          <a className="brand" href={routeHref('workspace')}><img src={import.meta.env.BASE_URL + 'epidemic-lab.svg'} alt="" width="32" height="32" />Epidemic Lab</a>
           <nav aria-label="Main navigation">
             {pages.map(([id, label]) => <a key={id} href={routeHref(id)} aria-current={route.page === id ? 'page' : undefined}>
               {label}
@@ -216,17 +221,17 @@ export function App() {
         </div>
       </header>
 
-      <main className="shell app-main" ref={main} tabIndex={-1}>
+      <main id="main-content" className="shell app-main" ref={main} tabIndex={-1}>
         {route.page === 'workspace' && <>
         <header className="page-intro workspace-intro">
-          <h1>Workspace</h1>
+          <h1>Simulator</h1>
           <p>Watch an outbreak unfold as individuals move, meet, and recover.</p>
           <a href={routeHref('learn')}>Try a guided experiment</a>
         </header>
 
         {guidedRun && <div className="lesson-handoff" role="status">
           <p>{guidedRun.lesson.title} · {guidedRun.role === 'baseline' ? 'Reference' : 'Test'} condition
-            {guidedRun.recorded ? ' · Result recorded in Learn' : ' · Lesson settings locked'}</p>
+            {guidedRun.recorded ? ' · Result recorded in Guided Lessons' : ' · Lesson settings locked'}</p>
           <div className="lesson-actions">
             <a href={routeHref('learn', guidedRun.lesson.id)}>Return to lesson</a>
             {guidedRun.recorded && ended && <a href={routeHref('workspace', 'save')}>Save to Compare</a>}
@@ -261,19 +266,22 @@ export function App() {
               </label>
               <span id="speed-help" className="sr-only">Speed changes how quickly simulated time passes.</span>
             </div>
-            <div className="field">
-              <PopulationCanvas snapshot={snapshot} />
-            </div>
-            <dl className="legend flex flex-wrap gap-x-7 gap-y-2">
+            <dl className="legend live-states" aria-label="Live population counts">
               <div><dt><span className="dot susceptible" />Susceptible</dt><dd>{counts.susceptible}</dd></div>
               <div><dt><span className="dot infectious" />Infectious</dt><dd>{counts.infectious}</dd></div>
               <div><dt><span className="dot recovered" />Recovered</dt><dd>{counts.recovered}</dd></div>
+            </dl>
+            <div className="field">
+              <PopulationCanvas snapshot={snapshot} />
+            </div>
+            <dl className="legend field-annotations flex flex-wrap gap-x-7 gap-y-2" aria-label="Intervention annotations">
               <div className="vaccination-legend"><dt><span className="dot vaccinated-ring" />Vaccinated (ring)</dt><dd>{interventionCounts.vaccinated}</dd></div>
               <div><dt><span className="isolated-marker" />Isolated (square)</dt><dd>{interventionCounts.isolated}</dd></div>
             </dl>
           </section>
 
-          <aside className="panel setup" aria-label="Simulation settings">
+          <aside className="setup" aria-labelledby="simulation-settings-title">
+            <h2 id="simulation-settings-title">Simulation settings</h2>
             <p>{running ? 'Pause to edit settings.' : 'Changes start a new run at day zero.'}</p>
             <fieldset disabled={running || !!guidedRun} className="setup-groups" aria-label="Simulation parameters">
               <details className="settings-section" open>

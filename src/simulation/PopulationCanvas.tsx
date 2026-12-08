@@ -1,7 +1,6 @@
+import { chartTheme } from '../chartTheme'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { FIELD, type Snapshot } from './engine'
-
-const colors = { susceptible: '#60a5fa', infectious: '#fb7185', recovered: '#4ade80' }
 
 export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -33,7 +32,8 @@ export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
       const scale = Math.max(0, Math.min((width - padding * 2) / FIELD.width, (height - padding * 2) / FIELD.height))
       const left = (width - FIELD.width * scale) / 2
       const top = (height - FIELD.height * scale) / 2
-      context.strokeStyle = '#345171'
+      context.strokeStyle = '#A8B8B1'
+      context.lineWidth = 1
       context.strokeRect(left, top, FIELD.width * scale, FIELD.height * scale)
 
       const densityScale = Math.min(1, Math.max(0.68, Math.sqrt(250 / agents.current.length) * Math.min(1, width / 420)))
@@ -42,22 +42,22 @@ export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
         const y = top + agent.y * scale
         if (agent.health === 'infectious') {
           context.beginPath()
-          context.fillStyle = '#fb718530'
+          context.fillStyle = '#C95D5524'
           context.arc(x, y, 8, 0, Math.PI * 2)
           context.fill()
         }
         context.beginPath()
-        context.fillStyle = colors[agent.health]
+        context.fillStyle = chartTheme[agent.health]
         context.arc(x, y, (agent.health === 'infectious' ? 3.8 : 2.7) * densityScale, 0, Math.PI * 2)
         context.fill()
         if (agent.isolated) {
-          context.strokeStyle = '#eaf1fa'
+          context.strokeStyle = chartTheme.text
           context.lineWidth = 1.25
           context.strokeRect(x - 8, y - 8, 16, 16)
         }
         if (agent.vaccinated) {
           context.beginPath()
-          context.strokeStyle = '#c4a1ff'
+          context.strokeStyle = chartTheme.vaccination
           context.lineWidth = 1.5
           context.arc(x, y, 5.8, 0, Math.PI * 2)
           context.stroke()
@@ -73,5 +73,5 @@ export function PopulationCanvas({ snapshot }: { snapshot: Snapshot }) {
   }, [])
 
   return <canvas ref={canvasRef} role="img"
-    aria-label="Moving population. Blue is susceptible, red is infectious, and green is recovered. Purple rings indicate vaccination. Pale squares indicate isolation." />
+    aria-label="Moving population. Blue is susceptible, red is infectious, and green is recovered. Purple rings indicate vaccination. Dark squares indicate isolation." />
 }

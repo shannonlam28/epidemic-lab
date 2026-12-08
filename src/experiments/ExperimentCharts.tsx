@@ -1,12 +1,13 @@
+import { chartTheme } from '../chartTheme'
 import { MeasuredChart } from '../MeasuredChart'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts'
 import type { ExperimentResult } from './runner'
 import { distribution, histogram, meanCurves } from './statistics'
 
-const colors = { baseline: '#c4a1ff', intervention: '#82e2ce' }
-const axis = '#a4b2c8'
-const tooltip = { background: '#101b2c', border: '1px solid #3d566e', borderRadius: 8 }
+const colors = { baseline: chartTheme.baseline, intervention: chartTheme.intervention }
+const axis = chartTheme.axis
+const tooltip = chartTheme.tooltip
 const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 
 export default function ExperimentCharts({ result, children }: { result: ExperimentResult; children: ReactNode }) {
@@ -51,7 +52,7 @@ export default function ExperimentCharts({ result, children }: { result: Experim
           <MeasuredChart>
             <ComposedChart data={data.curves} title="Mean active infections with 5th to 95th percentile bands"
               margin={{ top: 10, right: 18, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
+              <CartesianGrid vertical={false} stroke={chartTheme.grid} />
               <XAxis type="number" dataKey="day" domain={[0, Math.max(1, data.curves.length - 1)]}
                 allowDecimals={false} stroke={axis} tick={{ fontSize: 12 }} height={42}
                 label={{ value: 'Simulated day', position: 'insideBottom', fill: axis }} />
@@ -60,7 +61,7 @@ export default function ExperimentCharts({ result, children }: { result: Experim
               <Tooltip isAnimationActive={false} labelFormatter={(day) => `Day ${day}`}
                 formatter={(value) => Array.isArray(value) ? value.map((v) => `${format.format(Number(v))}${unit}`).join('–')
                   : `${format.format(Number(value))}${unit}`}
-                contentStyle={tooltip} labelStyle={{ color: '#eaf1fa' }} />
+                contentStyle={tooltip} labelStyle={{ color: chartTheme.text }} />
               <Area dataKey="baselineBand" name="Baseline 5th–95th percentile" stroke="none" fill={colors.baseline} fillOpacity={0.18} isAnimationActive={false} />
               <Area dataKey="interventionBand" name="Intervention 5th–95th percentile" stroke="none" fill={colors.intervention} fillOpacity={0.18} isAnimationActive={false} />
               <Line dataKey="baselineMean" name="Baseline mean" stroke={colors.baseline} strokeWidth={3} dot={data.curves.length === 1} isAnimationActive={false} />
@@ -80,11 +81,11 @@ export default function ExperimentCharts({ result, children }: { result: Experim
           <MeasuredChart>
             <BarChart data={data.bins} barGap={-12} barSize={12}
               title="Number of trials by cumulative infection bin" margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#25354c" />
+              <CartesianGrid vertical={false} stroke={chartTheme.grid} />
               <XAxis dataKey="label" stroke={axis} tick={{ fontSize: 12 }} minTickGap={8} />
               <YAxis allowDecimals={false} stroke={axis} tick={{ fontSize: 12 }} width={44}
                 label={{ value: 'Trials', angle: -90, position: 'insideLeft', fill: axis }} />
-              <Tooltip contentStyle={tooltip} labelStyle={{ color: '#eaf1fa' }} cursor={{ fill: '#33496655' }} isAnimationActive={false} />
+              <Tooltip contentStyle={tooltip} labelStyle={{ color: chartTheme.text }} cursor={{ fill: '#E3EDE680' }} isAnimationActive={false} />
               <Bar dataKey="baseline" name="Baseline" fill={colors.baseline} fillOpacity={0.66} isAnimationActive={false} />
               <Bar dataKey="intervention" name="Intervention" fill={colors.intervention} fillOpacity={0.45}
                 stroke={colors.intervention} strokeDasharray="3 2" isAnimationActive={false} />

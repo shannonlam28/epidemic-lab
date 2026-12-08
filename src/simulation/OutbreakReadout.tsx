@@ -1,3 +1,4 @@
+import { chartTheme } from '../chartTheme'
 import { MeasuredChart } from '../MeasuredChart'
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
@@ -6,12 +7,12 @@ import type { Snapshot } from './engine'
 import type { OutbreakTelemetry, PopulationSample } from './telemetry'
 
 const series = [
-  { key: 'susceptible', label: 'Susceptible', color: '#60a5fa' },
-  { key: 'infectious', label: 'Infectious', color: '#fb7185' },
-  { key: 'recovered', label: 'Recovered', color: '#4ade80' },
+  { key: 'susceptible', label: 'Susceptible', color: chartTheme.susceptible },
+  { key: 'infectious', label: 'Infectious', color: chartTheme.infectious },
+  { key: 'recovered', label: 'Recovered', color: chartTheme.recovered },
 ] as const
 
-const vaccinationSeries = { key: 'vaccinated', label: 'Vaccinated (any SIR state)', color: '#c4a1ff' } as const
+const vaccinationSeries = { key: 'vaccinated', label: 'Vaccinated (any SIR state)', color: chartTheme.vaccination } as const
 
 function Metric({ label, value, explanation }: {
   label: string
@@ -20,7 +21,7 @@ function Metric({ label, value, explanation }: {
 }) {
   return (
     <div className="metric">
-      <dt>{label}<InfoTip label={label} explanation={explanation} /></dt>
+      <dt><span>{label}</span><InfoTip label={label} explanation={explanation} /></dt>
       <dd>{value}</dd>
     </div>
   )
@@ -63,22 +64,22 @@ export default function OutbreakReadout({ history, population, metrics, interven
         <MeasuredChart>
           <LineChart data={data} title={percent ? 'Population percentages by simulated day' : 'Population counts by simulated day'}
             margin={{ top: 9, right: 20, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
+            <CartesianGrid vertical={false} stroke={chartTheme.grid} />
             <XAxis dataKey="day" type="number" domain={[0, (last: number) => Math.max(1, Math.ceil(last))]}
-              allowDecimals={false} stroke="#a4b2c8" tick={{ fontSize: 12 }}
-              label={{ value: 'Simulated day', position: 'insideBottom', fill: '#a4b2c8', fontSize: 12 }}
+              allowDecimals={false} stroke={chartTheme.axis} tick={{ fontSize: 12 }}
+              label={{ value: 'Simulated day', position: 'insideBottom', fill: chartTheme.axis, fontSize: 12 }}
               height={43} />
             <YAxis domain={[0, percent ? 100 : population]} allowDecimals={false} width={47}
               tickFormatter={(value) => percent ? `${value}%` : String(value)}
-              stroke="#a4b2c8" tick={{ fontSize: 12 }} />
-            <Tooltip isAnimationActive={false} cursor={{ stroke: '#7389a6', strokeDasharray: '3 4' }}
+              stroke={chartTheme.axis} tick={{ fontSize: 12 }} />
+            <Tooltip isAnimationActive={false} cursor={{ stroke: chartTheme.axis, strokeDasharray: '3 4' }}
               labelFormatter={(day) => `Day ${Number(day).toFixed(2)}`}
               formatter={(value) => formatValue(Number(value))}
-              contentStyle={{ background: '#101b2c', border: '1px solid #3d566e', borderRadius: 8 }}
-              labelStyle={{ color: '#eaf1fa' }} />
+              contentStyle={chartTheme.tooltip}
+              labelStyle={{ color: chartTheme.text }} />
             {visibleSeries.map(({ key, label, color }) =>
               <Line key={key} dataKey={key} name={label} stroke={color} strokeWidth={2}
-                type="stepAfter" strokeDasharray={key === 'vaccinated' ? '6 4' : undefined} dot={data.length === 1} isAnimationActive={false} />)}
+                type="stepAfter" strokeDasharray={key === 'vaccinated' ? '7 3 2 3' : key === 'recovered' ? '5 3' : undefined} dot={data.length === 1} isAnimationActive={false} />)}
           </LineChart>
         </MeasuredChart>
       </div>

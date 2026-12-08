@@ -29,8 +29,8 @@ function Configuration({ role, settings, onChange, scenarios, current }: {
 }) {
   const label = role === 'baseline' ? 'Baseline' : 'Intervention'
   return (
-    <div className="experiment-config">
-      <h3>{label}</h3>
+    <div className={`experiment-config condition-${role}`}>
+      <h2><span className="stage-number">{role === 'baseline' ? '1' : '2'}</span>{role === 'baseline' ? 'Define the baseline' : 'Choose the intervention'}</h2>
       <div className="experiment-import">
         <label>Import {label.toLowerCase()} from a saved scenario
           <select value="" disabled={!scenarios.length} onChange={(event) => {
@@ -262,26 +262,29 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
             <Configuration role="baseline" settings={baseline} onChange={setBaseline} scenarios={scenarios} current={current} />
             <Configuration role="intervention" settings={intervention} onChange={setIntervention} scenarios={scenarios} current={current} />
           </div>
-          <button type="button" onClick={() => setIntervention(configuration(baseline))}>Copy baseline to intervention</button>
-          <ParameterTable baseline={baseline} intervention={intervention} seed={Number(seed)} />
-          <details className="settings-section experiment-parameters">
-            <summary>Advanced settings</summary>
-            <label>Maximum follow-up
-              <select value={maxDays} onChange={(event) => setMaxDays(Number(event.currentTarget.value))}>
-                {FOLLOW_UP_OPTIONS.map((days) => <option key={days} value={days}>{days} days</option>)}
-              </select>
-            </label>
-            <p>A trial with active infections at this limit is marked incomplete.</p>
-          </details>
-          <div className="experiment-run-controls">
-            <label>Trials per configuration<select value={trials} onChange={(event) => setTrials(Number(event.currentTarget.value))}>
-              {TRIAL_OPTIONS.map((count) => <option key={count}>{count}</option>)}
-            </select></label>
-            <label>Master random seed<input inputMode="numeric" value={seed} aria-invalid={!seedValid}
-              aria-describedby="experiment-seed-help" onChange={(event) => setSeed(event.currentTarget.value)} /></label>
-            <button className="primary" type="button" disabled={!seedValid} onClick={() => run({ baseline, intervention, trials, maxDays, masterSeed: Number(seed) })}>Run experiment</button>
+          <div className="experiment-run-stage">
+          <h2><span className="stage-number">3</span>Configure and run</h2>
+            <button type="button" onClick={() => setIntervention(configuration(baseline))}>Copy baseline to intervention</button>
+            <ParameterTable baseline={baseline} intervention={intervention} seed={Number(seed)} />
+            <details className="settings-section experiment-parameters">
+              <summary>Advanced settings</summary>
+              <label>Maximum follow-up
+                <select value={maxDays} onChange={(event) => setMaxDays(Number(event.currentTarget.value))}>
+                  {FOLLOW_UP_OPTIONS.map((days) => <option key={days} value={days}>{days} days</option>)}
+                </select>
+              </label>
+              <p>A trial with active infections at this limit is marked incomplete.</p>
+            </details>
+            <div className="experiment-run-controls">
+              <label>Trials per configuration<select value={trials} onChange={(event) => setTrials(Number(event.currentTarget.value))}>
+                {TRIAL_OPTIONS.map((count) => <option key={count}>{count}</option>)}
+              </select></label>
+              <label>Master random seed<input inputMode="numeric" value={seed} aria-invalid={!seedValid}
+                aria-describedby="experiment-seed-help" onChange={(event) => setSeed(event.currentTarget.value)} /></label>
+              <button className="primary" type="button" disabled={!seedValid} onClick={() => run({ baseline, intervention, trials, maxDays, masterSeed: Number(seed) })}>Run experiment</button>
+            </div>
+            <p id="experiment-seed-help">{!seedValid ? 'Enter a whole number from 0 to 4,294,967,295. ' : ''}{experimentEducation.seed}</p>
           </div>
-          <p id="experiment-seed-help">{!seedValid ? 'Enter a whole number from 0 to 4,294,967,295. ' : ''}{experimentEducation.seed}</p>
         </fieldset>
 
         {running && <div className="experiment-progress">

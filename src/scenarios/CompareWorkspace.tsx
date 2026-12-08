@@ -1,3 +1,4 @@
+import { OutcomeSummary } from '../OutcomeSummary'
 import { routeHref } from '../navigation/routes'
 import { lazy, Suspense, useState } from 'react'
 import { compareOutcomes, compareSettings } from './comparison'
@@ -19,7 +20,7 @@ function ScenarioPicker({ role, scenarios, selected, excluded, onSelect, onLoad,
   const [pendingDelete, setPendingDelete] = useState<string>()
   const label = role === 'baseline' ? 'Baseline' : 'Intervention'
   return (
-    <div className="scenario-picker">
+    <div className={`scenario-picker condition-${role}`}>
       <label htmlFor={`scenario-${role}`}>{label} scenario</label>
       <select id={`scenario-${role}`} value={selected?.id ?? ''} onChange={(event) => {
         setPendingDelete(undefined)
@@ -77,8 +78,8 @@ export default function CompareWorkspace({ scenarios, baseline, intervention, on
       <div className="panel scenario-panel">
         {scenarios.length === 0 ? <div className="scenario-empty exhibit-empty">
           <h2>Compare two outbreaks</h2>
-          <p>Finish and save a run in Workspace, then choose a second run to compare.</p>
-          <a className="action-link" href={routeHref('workspace')}>Open Workspace</a>
+          <p>Finish and save a run in Simulator, then choose a second run to compare.</p>
+          <a className="action-link" href={routeHref('workspace')}>Open Simulator</a>
         </div> : <>
           <div className="scenario-pickers">
             <ScenarioPicker role="baseline" scenarios={scenarios} selected={baseline} excluded={intervention}
@@ -96,6 +97,14 @@ export default function CompareWorkspace({ scenarios, baseline, intervention, on
             </Suspense>
             <div className="comparison-results">
               <h3>Outcomes</h3>
+              <OutcomeSummary rows={outcomes.filter(({ label }) => label !== 'Cumulative infections')
+                .map(({ label, baseline, intervention, unit }) => {
+                  const suffix = unit === 'points' ? '%' : unit === 'days' ? ' days' : ' people'
+                  return { label, baseline: valueFormat.format(baseline) + suffix,
+                    intervention: valueFormat.format(intervention) + suffix }
+                })} />
+              {changed.filter(({ label }) => label !== 'Random seed').length > 1 &&
+                <p className="compare-note">Several settings differ, so this comparison cannot isolate the effect of any one setting.</p>}
               <p className="compare-note">Outcomes vary across stochastic runs. To test a single change, copy the baseline settings and keep its seed. A single comparison cannot establish that an intervention is effective.</p>
               <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Scenario outcomes">
                 <table>

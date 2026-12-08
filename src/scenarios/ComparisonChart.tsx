@@ -1,3 +1,4 @@
+import { chartTheme } from '../chartTheme'
 import { MeasuredChart } from '../MeasuredChart'
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
@@ -31,21 +32,21 @@ export default function ComparisonChart({ baseline, intervention }: { baseline: 
         <MeasuredChart>
           <LineChart data={data} title={percent ? 'Percent infectious by simulated day' : 'People infectious by simulated day'}
             margin={{ top: 12, right: 20, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="#25354c" strokeDasharray="3 4" />
+            <CartesianGrid vertical={false} stroke={chartTheme.grid} />
             <XAxis dataKey="day" type="number" domain={[0, Math.max(1, Math.ceil(maximumDay))]} allowDecimals={false}
-              stroke="#a4b2c8" tick={{ fontSize: 12 }} height={42}
-              label={{ value: 'Simulated day', position: 'insideBottom', fill: '#a4b2c8', fontSize: 12 }} />
+              stroke={chartTheme.axis} tick={{ fontSize: 12 }} height={42}
+              label={{ value: 'Simulated day', position: 'insideBottom', fill: chartTheme.axis, fontSize: 12 }} />
             <YAxis domain={[0, percent ? 100 : Math.max(1, peak)]} allowDecimals={percent} width={52}
-              stroke="#a4b2c8" tick={{ fontSize: 12 }}
+              stroke={chartTheme.axis} tick={{ fontSize: 12 }}
               tickFormatter={(value) => `${format.format(Number(value))}${percent ? '%' : ''}`} />
             <Tooltip isAnimationActive={false}
               labelFormatter={(day) => `Day ${format.format(Number(day))}`}
               formatter={(value) => `${format.format(Number(value))}${percent ? '%' : ' people'}`}
-              contentStyle={{ background: '#101b2c', border: '1px solid #3d566e', borderRadius: 8 }}
-              labelStyle={{ color: '#eaf1fa' }} />
-            <Line dataKey="baseline" name="Baseline" stroke="#c4a1ff" strokeWidth={3}
+              contentStyle={chartTheme.tooltip}
+              labelStyle={{ color: chartTheme.text }} />
+            <Line dataKey="baseline" name="Baseline" stroke={chartTheme.baseline} strokeWidth={3}
               type="stepAfter" dot={false} isAnimationActive={false} />
-            <Line dataKey="intervention" name="Intervention" stroke="#82e2ce" strokeWidth={2}
+            <Line dataKey="intervention" name="Intervention" stroke={chartTheme.intervention} strokeWidth={2}
               strokeDasharray="6 4" type="stepAfter" dot={false} isAnimationActive={false} />
           </LineChart>
         </MeasuredChart>
