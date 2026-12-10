@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { compareSettings } from '../src/scenarios/comparison.ts'
 import { lessonConfig, lessonExperiment, lessonHypotheses, lessons } from '../src/learn/content.ts'
+import { runExperiment } from '../src/experiments/runner.ts'
 import { firstPeakDay } from '../src/simulation/telemetry.ts'
-import { advanceLesson, emptyLesson, lessonCompareIds, loadProgressSession, persistProgressSession, readProgress, resetProgressSession, saveProgress, visitStep } from '../src/learn/progress.ts'
+import { advanceLesson, emptyLesson, initialLessonProgress, lessonCompareIds, loadProgressSession, persistProgressSession, readProgress, resetProgressSession, saveProgress, visitStep } from '../src/learn/progress.ts'
 
 const actualOutcome = { samples: 1, cumulative: 8, peak: 6, percent: 4 }
 
@@ -58,7 +59,7 @@ test('local progress round-trips separate lessons, notes, results and Compare li
     flatten: { ...emptyLesson, step: 3, unlocked: 3, hypothesis: 'A lower peak',
       observations: 'Notes from a simulator run', results: { baseline: actualOutcome },
       compareIds: { baseline: 'scenario-1' } },
-    chance: { ...emptyLesson, hypothesis: 'Outcomes vary' },
+    chance: { ...initialLessonProgress('chance'), hypothesis: 'Outcomes vary' },
   }
   saveProgress(storage, progress)
   assert.deepEqual(readProgress(storage), progress)
@@ -110,4 +111,42 @@ test('older crowding evidence is retained separately from the revised preset', (
   assert.equal(crowding.observations, 'Keep this note')
   assert.equal(crowding.step, 2)
   assert.equal(crowding.completed, false)
+})
+
+test('Chance runs the verified stochastic extinction setup with 100 distinct matched pair seeds', () => {
+  const chance = lessons.find(({ id }) => id === 'chance')
+  const input = lessonExperiment(chance)
+  assert.deepEqual(input.baseline, {
+    population: 180, initialInfectious: 1, transmissionProbability: 0.15, infectiousDays: 6,
+    interventions: {
+      vaccinationCoverage: 0, vaccineEffectiveness: 0, contactReduction: 0,
+      maskingReduction: 0, detectionProbability: 0, isolationDelayDays: 0,
+    },
+  })
+  assert.deepEqual(input.intervention, input.baseline)
+  assert.deepEqual([input.trials, input.masterSeed, input.maxDays], [100, 42, 90])
+  const { pairs } = runExperiment(input, () => {})
+  assert.equal(new Set(pairs.map(({ seed }) => seed)).size, 100)
+  assert.ok(pairs.every(({ baseline, intervention }) => baseline.completed && JSON.stringify(baseline) === JSON.stringify(intervention)))
+  const totals = pairs.map(({ baseline }) => baseline.cumulative)
+  assert.deepEqual([Math.min(...totals), Math.max(...totals), totals.reduce((sum, value) => sum + value, 0) / 100], [1, 141, 71.69])
+})
+
+test('Chance keeps historical results separate and preserves notes, steps and completion', () => {
+  let raw
+  const storage = { getItem: () => raw, setItem: (_key, value) => { raw = value } }
+  const old = { ...emptyLesson, step: 4, unlocked: 4, completed: true, hypothesis: 'Earlier hypothesis',
+    observations: 'Earlier observations', reflection: 'Earlier reflection',
+    results: { baseline: actualOutcome }, repeated: { baseline: actualOutcome, intervention: actualOutcome },
+    compareIds: { baseline: 'original-scenario' } }
+  saveProgress(storage, { chance: old })
+  const migrated = readProgress(storage)
+  assert.deepEqual(migrated.chance, { ...old, chanceRevision: 2, previousChance: {
+    results: old.results, repeated: old.repeated, compareIds: old.compareIds,
+  }, results: {}, repeated: undefined, compareIds: undefined })
+  migrated.chance.results.intervention = actualOutcome
+  saveProgress(storage, migrated)
+  const reopened = readProgress(storage).chance
+  assert.deepEqual(reopened.previousChance.results, old.results)
+  assert.deepEqual(reopened.results, { intervention: actualOutcome })
 })

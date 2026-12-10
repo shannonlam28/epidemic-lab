@@ -1,14 +1,16 @@
+import { referenceExperiments, referenceProtocol } from './referenceExperiments'
 import { useEffect, useRef, useState } from 'react'
 import { LessonIllustration } from './LessonIllustration'
 import { routeHref } from '../navigation/routes'
 import { compareSettings } from '../scenarios/comparison'
-import { lessonConfig, lessonCopy, lessonHypotheses, lessons, steps, type Lesson, type LessonOutcome, type LessonRole } from './content'
-import { advanceLesson, canAdvance, emptyLesson, visitStep, type LessonProgress, type Progress } from './progress'
+import { lessonConfig, lessonCopy, lessonHypotheses, layersResearch, lessons, steps, type Lesson, type LessonOutcome, type LessonRole } from './content'
+import { advanceLesson, canAdvance, initialLessonProgress, visitStep, type LessonProgress, type Progress } from './progress'
 
-function ResultTable({ title, results, normalized }: {
+function ResultTable({ title, results, normalized, repeated = false }: {
   title: string
   results: Partial<Record<LessonRole, LessonOutcome>>
   normalized: boolean
+  repeated?: boolean
 }) {
   const showPeakDay = Object.values(results).some((result) => result.peakDay !== undefined)
   const format = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -17,9 +19,10 @@ function ResultTable({ title, results, normalized }: {
       <h3>{title}</h3>
       <div className="comparison-table-scroll" role="region" aria-label={title} tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">Condition</th><th scope="col">Ever infected</th>
-            {!normalized && <><th scope="col">Cumulative</th><th scope="col">Peak infectious</th></>}
-            {showPeakDay && <th scope="col">Time to peak (days)</th>}<th scope="col">Runs</th>{Object.values(results).some((result) => result.range) && !normalized && <th scope="col">Cumulative range</th>}</tr></thead>
+          <thead><tr><th scope="col">Condition</th><th scope="col">{repeated ? 'Mean population ever infected' : 'Population ever infected'}</th>
+            {!normalized && <><th scope="col">{repeated ? 'Mean cumulative infections' : 'Cumulative infections'}</th>
+              <th scope="col">{repeated ? 'Mean peak simultaneous infections' : 'Peak simultaneous infections'}</th></>}
+            {showPeakDay && <th scope="col">Time to peak (days)</th>}<th scope="col">Runs</th>{Object.values(results).some((result) => result.range) && !normalized && <th scope="col">Cumulative infections range</th>}</tr></thead>
           <tbody>{Object.entries(results).map(([role, result]) =>
             <tr key={role}><th scope="row">{role === 'baseline' ? 'Reference' : 'Test'}</th><td>{format(result.percent)}%</td>
               {!normalized && <><td>{format(result.cumulative)}</td><td>{format(result.peak)}</td></>}
@@ -29,6 +32,53 @@ function ResultTable({ title, results, normalized }: {
       </div>
     </div>
   )
+}
+
+function LessonText({ text }: { text: string }) {
+  return <p>{text.split('*').map((part, index) =>
+    index % 2 ? <em key={index}>{part}</em> : part)}</p>
+}
+
+function RecordedResultNotes({ lesson, results, repeated }: {
+  lesson: Lesson
+  results: Partial<Record<LessonRole, LessonOutcome>>
+  repeated?: Record<LessonRole, LessonOutcome>
+}) {
+  const { baseline, intervention } = repeated ?? results
+  if (!baseline || !intervention) return null
+
+  if (lesson.id === 'chance') return <p>{repeated && baseline.range
+    ? `Your trials ranged from ${baseline.range[0]} to ${baseline.range[1]} cumulative infections. A total of one means no secondary transmission. Use the Experiment Lab histogram to see how frequent those outcomes were. Identical settings and seeds reproduce the outcome within each pair.`
+    : 'Compare your two runs across seeds. Use paired trials to examine how much outcomes vary across many seeds.'}</p>
+
+  const direction = (metric: 'cumulative' | 'peak' | 'percent') =>
+    intervention[metric] < baseline[metric] ? 'lower' : intervention[metric] > baseline[metric] ? 'higher' : 'the same'
+  const prefix = repeated ? 'Across your paired trials, the mean population ever infected' : 'In your simulator runs, the population ever infected'
+  return <p>{prefix} was {direction('percent')} in the Test condition relative to the Reference.
+    {lesson.id !== 'crowding' && ` ${repeated ? 'Mean cumulative infections' : 'Cumulative infections'} were ${direction('cumulative')}, and ${repeated ? 'mean peak simultaneous infections' : 'peak simultaneous infections'} were ${direction('peak')}.`}
+  </p>
+}
+
+function ReferenceExamples({ lesson }: { lesson: Lesson }) {
+  return referenceExperiments[lesson.id].map(({ title, setup, columns, outcomes, interpretation, caveat }) => (
+    <details key={title}>
+      <summary>Verified {title === 'Reference experiment' ? 'reference experiment' : title} (100 paired trials)</summary>
+      <p>This example uses a separate set of runs. Compare it with your recorded outcomes above.</p>
+      <p>{setup}</p>
+      <p>{referenceProtocol}</p>
+      <div className="comparison-results learn-results">
+        <div className="comparison-table-scroll" role="region" aria-label={`${title} outcomes`} tabIndex={0}>
+          <table>
+            <thead><tr><th scope="col">Outcome</th>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+            <tbody>{outcomes.map(([label, ...values]) =>
+              <tr key={label}><th scope="row">{label}</th>{values.map((value, index) => <td key={columns[index]}>{value}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+      <p>{interpretation}</p>
+      {caveat && <p>{caveat}</p>}
+    </details>
+  ))
 }
 
 export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, onRepeat, onCompare, pending, storageError, storageBlocked, onResetProgress }: {
@@ -48,7 +98,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
     lessons.find((item) => progress[item.id] && !progress[item.id].completed) ?? lessons[0]
   const { id } = lesson
   const [confirmReset, setConfirmReset] = useState(false)
-  const state = progress[id] ?? emptyLesson
+  const state = progress[id] ?? initialLessonProgress(id)
   const body = useRef<HTMLDivElement>(null)
   const pageHeading = useRef<HTMLHeadingElement>(null)
   const previous = useRef({ id, selectedId, step: state.step })
@@ -128,7 +178,20 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           {Object.keys(state.previousCrowding.results).length > 0 &&
             <ResultTable title="Earlier simulator runs" results={state.previousCrowding.results} normalized />}
           {state.previousCrowding.repeated &&
-            <ResultTable title="Earlier repeated trials" results={state.previousCrowding.repeated} normalized />}
+            <ResultTable title="Earlier repeated trials" results={state.previousCrowding.repeated} normalized repeated />}
+        </details>}
+        {state.previousChance && <details>
+          <summary>Results from the earlier Chance configuration</summary>
+          <p>These saved results used 180 people, 6 initially infectious, 40% transmission probability per eligible encounter, a 6-day infectious period, and no interventions.</p>
+          {Object.keys(state.previousChance.results).length > 0 && <>
+            <p>Simulator seeds: Reference 42, Test 73.</p>
+            <ResultTable title="Earlier simulator runs" results={state.previousChance.results} normalized={false} />
+          </>}
+          {state.previousChance.repeated && <>
+            <p>Earlier repeated trials used master seed 42 and a 90-day follow-up.</p>
+            <ResultTable title="Earlier repeated trials" results={state.previousChance.repeated} normalized={false} repeated />
+          </>}
+          {state.previousChance.compareIds && <p><a className="action-link" href={routeHref('compare')}>Find earlier saved scenarios in Compare</a></p>}
         </details>}
         <ol className="lesson-steps" aria-label="Lesson steps">
           {steps.map((step, index) => {
@@ -149,7 +212,7 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
         <div className="lesson-body" ref={body} key={`${id}-${state.step}`}>
           {state.step === 0 && <>
             <h3 tabIndex={-1}>{lesson.question}</h3>
-            <p>{lesson.background}</p>
+            <LessonText text={lesson.background} />
             <details><summary>Scientific references</summary>
               {lesson.references.length ? <ul>{lesson.references.map((reference) =>
                 <li key={reference.url}><a href={reference.url}>{reference.title}</a></li>)}</ul>
@@ -182,8 +245,8 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             <details><summary>Controlled variables</summary><p>{lessonCopy.controls}</p>
               <ul>{controlled.map((row) => <li key={row.label}>{row.label} · {row.baseline}</li>)}</ul>
             </details>
-            <p>{lessonCopy.practice}</p>
-            {id === 'chance' && <p>In repeated trials, the two configurations match within each pair. Read the histogram for variation between seeds.</p>}
+            <p>{lessonCopy.practice} In Experiment Lab, Reference appears as Baseline and Test appears as Intervention.</p>
+            {id === 'chance' && <p>Each run starts with one infectious person. In the 100 paired trials, Reference and Test share settings and the same seed within each pair. Seeds vary between pairs. Use the histogram to look for trials with no secondary transmission.</p>}
             <div className="lesson-actions">
               <button type="button" onClick={() => onSimulate(lesson, 'baseline')}>Run reference in simulator</button>
               <button type="button" onClick={() => onSimulate(lesson, 'intervention')}>Run test in simulator</button>
@@ -195,8 +258,10 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           {state.step === 3 && <>
             <h3 tabIndex={-1}>Record what happened</h3>
             {Object.keys(state.results).length > 0 && <ResultTable title="Simulator runs" results={state.results} normalized={normalized} />}
-            {state.repeated && <ResultTable title="Mean outcomes across trials" results={state.repeated} normalized={normalized} />}
+            {state.repeated && <ResultTable title="Mean outcomes across trials" results={state.repeated} normalized={normalized} repeated />}
             {id === 'flatten' && state.repeated && <p>Use the active-infections curves in Experiment Lab to inspect peak timing across trials.</p>}
+            <RecordedResultNotes lesson={lesson} results={state.results} repeated={state.repeated} />
+            <ReferenceExamples lesson={lesson} />
             <p>{lessonCopy.uncertainty}</p>
             {state.compareIds && <div><button type="button" onClick={() => onCompare(id)}>Open lesson scenarios in Compare</button></div>}
             <label>Observations<textarea rows={3} maxLength={4000} value={state.observations}
@@ -204,10 +269,16 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
           </>}
           {state.step === 4 && <>
             <h3 tabIndex={-1}>Reflect on the evidence</h3>
-            <ul>{lesson.reflection.map((question) => <li key={question}>{question}</li>)}</ul>
+            <ul>{(id === 'chance' ? [
+              'What range of cumulative infections did you see? Did any runs end without secondary transmission?',
+              'What does agreement within a matched pair show? What does variation across pairs tell you?',
+            ] : lesson.reflection).map((question) => <li key={question}>{question}</li>)}</ul>
             <label>Your reflection<textarea rows={4} maxLength={4000} value={state.reflection}
               onChange={(event) => update({ reflection: event.currentTarget.value })} /></label>
-            <details><summary>Key takeaways</summary><p>{lesson.takeaways}</p></details>
+            {id === 'layers' && <details><summary>Real-world considerations and limitations</summary>
+              <p>{layersResearch.limitations}</p>
+            </details>}
+            <details><summary>Key takeaways</summary><LessonText text={lesson.takeaways} /></details>
           </>}
           <div className="lesson-actions">
             {state.step > 0 && <button type="button" onClick={() => onProgress(id, visitStep(state, state.step - 1))}>Back</button>}

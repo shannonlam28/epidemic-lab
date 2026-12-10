@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { captureScenario, deleteScenario, MAX_NAME_LENGTH, readScenarios, storeScenario, type Scenario, type ScenarioRole } from './scenarios/scenarios'
 import { LearnWorkspace } from './learn/LearnWorkspace'
 import { lessonConfig, lessonExperiment, type GuidedRequest, type Lesson, type LessonRole } from './learn/content'
-import { emptyLesson, lessonCompareIds, loadProgressSession, persistProgressSession, resetProgressSession, type LessonProgress, type ProgressSession } from './learn/progress'
+import { initialLessonProgress, lessonCompareIds, loadProgressSession, persistProgressSession, resetProgressSession, type LessonProgress, type ProgressSession } from './learn/progress'
 import type { ExperimentResult } from './experiments/runner'
 import { summarize } from './experiments/statistics'
 import { ModelPage } from './model/ModelPage'
@@ -92,7 +92,7 @@ export function App() {
 
   const changeLesson = useCallback((id: string, update: (state: LessonProgress) => LessonProgress) => {
     setLessonProgress((current) => ({ ...current, progress: {
-      ...current.progress, [id]: update(current.progress[id] ?? (id === 'crowding' ? { ...emptyLesson, crowdingRevision: 2 } : emptyLesson)),
+      ...current.progress, [id]: update(current.progress[id] ?? initialLessonProgress(id)),
     } }))
   }, [])
 

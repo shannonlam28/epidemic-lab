@@ -253,7 +253,7 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
         </div>
       </div>
       {guide && <div className="lesson-handoff">
-        <p>Guided experiment · {guide.title}</p>
+        <p>Guided experiment · {guide.title}. Reference maps to Baseline and Test maps to Intervention.</p>
         <a href={routeHref('learn', guide.id)}>Return to lesson</a>
       </div>}
       <div className="panel experiment-panel">

@@ -1,5 +1,7 @@
 import { steps, type LessonOutcome, type LessonRole } from './content.ts'
 
+type RecordedEvidence = Pick<LessonProgress, 'results' | 'repeated' | 'compareIds'>
+
 export interface LessonProgress {
   step: number
   unlocked: number
@@ -11,12 +13,20 @@ export interface LessonProgress {
   compareIds?: Partial<Record<LessonRole, string>>
   repeated?: Record<LessonRole, LessonOutcome>
   crowdingRevision?: 2
-  previousCrowding?: Pick<LessonProgress, 'results' | 'repeated' | 'compareIds'>
+  previousCrowding?: RecordedEvidence
+  chanceRevision?: 2
+  previousChance?: RecordedEvidence
 }
 
 export type Progress = Record<string, LessonProgress>
 export const emptyLesson: LessonProgress = {
   step: 0, unlocked: 0, hypothesis: '', observations: '', reflection: '', completed: false, results: {},
+}
+
+export function initialLessonProgress(id: string): LessonProgress {
+  if (id === 'chance') return { ...emptyLesson, chanceRevision: 2 }
+  if (id === 'crowding') return { ...emptyLesson, crowdingRevision: 2 }
+  return emptyLesson
 }
 
 export function canAdvance(progress: LessonProgress) {
@@ -80,6 +90,18 @@ export function readProgress(storage: Pick<Storage, 'getItem'>): Progress {
         previousCrowding: { results, repeated, compareIds },
         results: {}, repeated: undefined, compareIds: undefined,
         step: Math.min(crowding.step, 2), unlocked: Math.min(crowding.unlocked, 2), completed: false,
+      } : {}),
+    }
+  }
+  const chance = progress.chance
+  if (chance && chance.chanceRevision !== 2) {
+    const { results, repeated, compareIds } = chance
+    progress.chance = {
+      ...chance,
+      chanceRevision: 2,
+      ...(Object.keys(results).length > 0 || repeated || compareIds ? {
+        previousChance: { results, repeated, compareIds },
+        results: {}, repeated: undefined, compareIds: undefined,
       } : {}),
     }
   }

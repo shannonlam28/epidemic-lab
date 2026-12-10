@@ -49,7 +49,7 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
             <tbody>
               {differences.map(({ label, a, b, unit, difference, relative }) => {
                 const suffix = unit === '%' ? '%' : unit === 'days' ? ' days' : ''
-                return <tr key={label}><th scope="row">{label}</th><td>{display(a, suffix)}</td><td>{display(b, suffix)}</td>
+                return <tr key={label}><th scope="row">{unit === 'days' ? 'Mean outbreak duration among completed outbreaks' : label}</th><td>{display(a, suffix)}</td><td>{display(b, suffix)}</td>
                   <td>{display(difference, unit === '%' ? ' pp' : suffix, true)}</td><td>{display(relative, '%', true)}</td></tr>
               })}
               <tr><th scope="row">Completed trials (duration sample)</th><td>{a.completed} / {pairs.length}</td>
@@ -62,6 +62,7 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
         <p>Differences are intervention minus baseline. “pp” means percentage points. Relative changes require a nonzero baseline.
           For unequal populations, comparisons use percentages of each population. Incomplete trials omit relative duration change.</p>
         <p>{experimentEducation.duration}</p>
+        <p>Mean peak simultaneous infections averages the peaks of individual trials. The peak of the mean infection curve is the highest value after averaging active infections by day.</p>
         <details className="experiment-metric-help">
           <summary>Distribution details and paired trial differences</summary>
           <p>Cumulative infections{incomplete ? ` observed through day ${maxDays}` : ''}{samePopulation ? ' (people)' : ' (% of population)'}</p>

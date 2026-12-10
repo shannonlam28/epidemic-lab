@@ -72,6 +72,7 @@ export function ModelPage() {
           <h2 id="model-methods" tabIndex={-1}>Statistical methodology</h2>
           <p>Compare reports the results of two individual runs. Experiment Lab repeats the comparison with a reproducible sequence of paired seeds. {experimentEducation.seed}</p>
           <p>Histograms count runs in each outcome range. Box plots show the median, middle half, and full observed range. Mean curves average active infections by simulated day, and shaded bands show the 5th and 95th percentiles. {experimentEducation.variability}</p>
+          <p>Peak simultaneous infections is the highest number of people infectious at the same time during a run. Time to peak is the first simulated time when that maximum is reached. Mean peak simultaneous infections averages the peaks of individual trials. The peak of the mean infection curve is the highest value after averaging active infections by day.</p>
           <p>Outbreaks still active at the follow-up limit contribute observed results through that day. {experimentEducation.duration}</p>
         </section>
         <section>
