@@ -1,6 +1,6 @@
 # Epidemic Lab research guide
 
-Use this inventory with the editable [research worksheet](RESEARCH_CONTENT.md). The current app has **six outstanding scientific citation lists, completed scientific writing, and seven verified reference experiments** and **one optional Experiment Lab placeholder**. Workspace, Compare, and Model have no explicit research blanks. Their entries below are optional supplements to existing copy, with exact code anchors for later integration.
+Use this inventory with the editable [research worksheet](RESEARCH_CONTENT.md). The current app has **six completed scientific citation lists, completed scientific writing, and seven verified reference experiments** and **one optional Experiment Lab placeholder**. Workspace, Compare, and Model have no explicit research blanks. Their entries below are optional supplements to existing copy, with exact code anchors for later integration.
 
 - **Essential** means content needed to complete an existing Learn lesson for classroom use.
 - **Optional** means a supplement you can add independently. It includes the existing empty Experiment Lab field and supplementary ideas for otherwise populated sections.
@@ -63,18 +63,19 @@ Use this inventory with the editable [research worksheet](RESEARCH_CONTENT.md). 
 
 Scientific background and takeaways are implemented for all six lessons. The Results step separates recorded outcomes from the verified examples. The worksheet records the approved text, full configurations, completion status, and reproduction protocol. The two Chance examples both demonstrate agreement within matched pairs and variation across seeds. Their settings differ in both initial infectious cases and transmission probability.
 
-### Outstanding scientific citations
+### Scientific citation mapping
 
-All six reference lists remain empty. Add independently verified titles and URLs keyed by lesson ID. The source list is in `src/learn/content.ts` and renders under Question → Scientific references. The verified classroom examples do not supply external sources.
+All six lesson lists and The Science bibliography are populated. The stable IDs and approved URLs are in the [scientific bibliography](RESEARCH_CONTENT.md#scientific-bibliography). Individual citations appear next to the claim they support. Classroom simulation results remain original Epidemic Lab evidence.
 
-| Field | Citation topics |
+| Location | Claims and references |
 | --- | --- |
-| `flatten.references` | Contact reduction, concurrent infectious prevalence, and healthcare pressure |
-| `immunity.references` | Coverage, effectiveness against infection, herd immunity, and indirect protection |
-| `timing.references` | Isolation and quarantine definitions, timing of transmission, and practical barriers |
-| `crowding.references` | Population density, contact patterns, and determinants of transmission |
-| `chance.references` | Stochastic epidemic models, early extinction, and reproducibility |
-| `layers.references` | Intervention mechanisms, layered implementation, and interpretation of incremental effects |
+| flatten | [1](RESEARCH_CONTENT.md#ref-1), [2](RESEARCH_CONTENT.md#ref-2) contact reduction, epidemic peaks, and capacity context; [12](RESEARCH_CONTENT.md#ref-12) distancing and COVID-19 incidence |
+| immunity | [3](RESEARCH_CONTENT.md#ref-3) herd immunity and indirect protection; [4](RESEARCH_CONTENT.md#ref-4) coverage; [5](RESEARCH_CONTENT.md#ref-5) effectiveness; [9](RESEARCH_CONTENT.md#ref-9) population mixing |
+| timing | [1](RESEARCH_CONTENT.md#ref-1) isolation and quarantine; [6](RESEARCH_CONTENT.md#ref-6) timing and presymptomatic or asymptomatic transmission; [7](RESEARCH_CONTENT.md#ref-7) adherence and employment barriers |
+| crowding | [8](RESEARCH_CONTENT.md#ref-8) density and contact rates; [9](RESEARCH_CONTENT.md#ref-9) mixing and setting; [10](RESEARCH_CONTENT.md#ref-10) household crowding and housing-related risks |
+| chance | [9](RESEARCH_CONTENT.md#ref-9), [11](RESEARCH_CONTENT.md#ref-11) stochastic modeling and trial variability; [9](RESEARCH_CONTENT.md#ref-9) early stochastic effects |
+| layers | [1](RESEARCH_CONTENT.md#ref-1) layered measures; [2](RESEARCH_CONTENT.md#ref-2), [12](RESEARCH_CONTENT.md#ref-12) intervention evidence; [5](RESEARCH_CONTENT.md#ref-5) vaccine protection; [6](RESEARCH_CONTENT.md#ref-6) isolation; [7](RESEARCH_CONTENT.md#ref-7) adherence barriers |
+| The Science | [13](RESEARCH_CONTENT.md#ref-13) historical modeling; [14](RESEARCH_CONTENT.md#ref-14) SIR and agent-based models; [9](RESEARCH_CONTENT.md#ref-9), [11](RESEARCH_CONTENT.md#ref-11) stochastic models; [15](RESEARCH_CONTENT.md#ref-15) agent-based uses and limitations; [5](RESEARCH_CONTENT.md#ref-5), [6](RESEARCH_CONTENT.md#ref-6) intervention context |
 
 ### Active Chance preset
 

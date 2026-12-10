@@ -77,14 +77,38 @@ function savedScenario(value: unknown): value is Scenario {
     bounded(outcomes.cumulativeInfections, peak, population) && Number.isSafeInteger(outcomes.cumulativeInfections)
 }
 
-export function readScenarios(storage: ScenarioStorage): readonly Scenario[] {
+export function inspectScenarios(storage: Pick<Storage, 'getItem'>) {
   const raw = storage.getItem(SCENARIO_STORAGE_KEY)
-  if (raw === null) return []
-  const parsed: unknown = JSON.parse(raw)
-  if (!Array.isArray(parsed) || !parsed.every(savedScenario) || new Set(parsed.map(({ id }) => id)).size !== parsed.length) {
-    throw new Error('Saved scenarios could not be read.')
+  const scenarios: Scenario[] = []
+  if (raw === null) return { raw, scenarios, damaged: false }
+
+  let parsed: unknown
+  try { parsed = JSON.parse(raw) }
+  catch { return { raw, scenarios, damaged: true } }
+  if (!Array.isArray(parsed)) return { raw, scenarios, damaged: true }
+
+  const ids = new Set<string>()
+  for (const item of parsed) {
+    if (!savedScenario(item) || ids.has(item.id)) continue
+    ids.add(item.id)
+    scenarios.push(item)
   }
-  return parsed
+  return { raw, scenarios, damaged: scenarios.length !== parsed.length }
+}
+
+export function readScenarios(storage: Pick<Storage, 'getItem'>): readonly Scenario[] {
+  const library = inspectScenarios(storage)
+  if (library.damaged) throw new Error('Saved scenarios could not be read. Review the scenario library to recover them.')
+  return library.scenarios
+}
+
+export function recoverScenarios(storage: ScenarioStorage & Pick<Storage, 'removeItem'>, expectedRaw: string) {
+  const library = inspectScenarios(storage)
+  if (library.raw !== expectedRaw || !library.damaged) {
+    throw new Error('Saved scenarios changed. Review the updated library and try again.')
+  }
+  if (library.scenarios.length) storage.setItem(SCENARIO_STORAGE_KEY, JSON.stringify(library.scenarios))
+  else storage.removeItem(SCENARIO_STORAGE_KEY)
 }
 
 export function storeScenario(storage: ScenarioStorage, scenario: Scenario): readonly Scenario[] {

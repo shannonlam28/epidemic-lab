@@ -1,3 +1,6 @@
+import { ScrollableTable } from '../ScrollableTable'
+import { CitedParagraph, ScientificReferences } from '../ScientificReferences'
+import { citationIds } from '../bibliography'
 import { referenceExperiments, referenceProtocol } from './referenceExperiments'
 import { useEffect, useRef, useState } from 'react'
 import { LessonIllustration } from './LessonIllustration'
@@ -17,7 +20,7 @@ function ResultTable({ title, results, normalized, repeated = false }: {
   return (
     <div className="comparison-results learn-results">
       <h3>{title}</h3>
-      <div className="comparison-table-scroll" role="region" aria-label={title} tabIndex={0}>
+      <ScrollableTable label={title}>
         <table>
           <thead><tr><th scope="col">Condition</th><th scope="col">{repeated ? 'Mean population ever infected' : 'Population ever infected'}</th>
             {!normalized && <><th scope="col">{repeated ? 'Mean cumulative infections' : 'Cumulative infections'}</th>
@@ -29,14 +32,9 @@ function ResultTable({ title, results, normalized, repeated = false }: {
               {showPeakDay && <td>{result.peakDay === undefined ? '—' : format(result.peakDay)}</td>}<td>{result.samples}{result.incomplete ? ` (${result.incomplete} incomplete)` : ''}</td>
               {result.range && !normalized && <td>{result.range.map(format).join('–')}</td>}</tr>)}</tbody>
         </table>
-      </div>
+      </ScrollableTable>
     </div>
   )
-}
-
-function LessonText({ text }: { text: string }) {
-  return <p>{text.split('*').map((part, index) =>
-    index % 2 ? <em key={index}>{part}</em> : part)}</p>
 }
 
 function RecordedResultNotes({ lesson, results, repeated }: {
@@ -63,17 +61,17 @@ function ReferenceExamples({ lesson }: { lesson: Lesson }) {
   return referenceExperiments[lesson.id].map(({ title, setup, columns, outcomes, interpretation, caveat }) => (
     <details key={title}>
       <summary>Verified {title === 'Reference experiment' ? 'reference experiment' : title} (100 paired trials)</summary>
-      <p>This example uses a separate set of runs. Compare it with your recorded outcomes above.</p>
+      <p>This is original Epidemic Lab simulation evidence from a separate set of runs. Compare it with your recorded outcomes above.</p>
       <p>{setup}</p>
       <p>{referenceProtocol}</p>
       <div className="comparison-results learn-results">
-        <div className="comparison-table-scroll" role="region" aria-label={`${title} outcomes`} tabIndex={0}>
+        <ScrollableTable label={`${title} outcomes`}>
           <table>
             <thead><tr><th scope="col">Outcome</th>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
             <tbody>{outcomes.map(([label, ...values]) =>
               <tr key={label}><th scope="row">{label}</th>{values.map((value, index) => <td key={columns[index]}>{value}</td>)}</tr>)}</tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </div>
       <p>{interpretation}</p>
       {caveat && <p>{caveat}</p>}
@@ -81,13 +79,14 @@ function ReferenceExamples({ lesson }: { lesson: Lesson }) {
   ))
 }
 
-export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, onRepeat, onCompare, pending, storageError, storageBlocked, onResetProgress }: {
+export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, onRepeat, onCompare, compareReady, pending, storageError, storageBlocked, onResetProgress }: {
   selectedId?: string
   progress: Progress
   onProgress: (id: string, progress: LessonProgress) => void
   onSimulate: (lesson: Lesson, role: LessonRole) => void
   onRepeat: (lesson: Lesson) => void
   onCompare: (id: string) => void
+  compareReady: boolean
   pending: boolean
   storageError: boolean
   storageBlocked: boolean
@@ -119,13 +118,27 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
   const normalized = baseline.population !== intervention.population
   const update = (changes: Partial<LessonProgress>) => onProgress(id, { ...state, ...changes })
 
+  const nextRequirement = canAdvance(state) ? '' : [
+    '', 'Choose a prediction or write your own hypothesis to continue.',
+    'Record both simulator conditions or finish one batch of paired trials to continue.',
+    '', 'Write a reflection to complete this lesson.',
+  ][state.step]
+  const compareAction = (
+    <div>
+      <button type="button" disabled={!compareReady} onClick={() => onCompare(id)}>
+        Open lesson scenarios in Compare
+      </button>
+      {!compareReady && <p>Finish both Simulator conditions and save Reference as Baseline and Test as Intervention to enable comparison.</p>}
+    </div>
+  )
+
   return (
     <section id="learn" className="compare-workspace learn-workspace" aria-labelledby="learn-title">
       <div className={selectedLesson ? 'page-intro active-lesson-intro' : 'compare-heading page-intro'}
         data-lesson={selectedLesson?.id}>
         <div>
           <h1 id="learn-title" tabIndex={-1} ref={pageHeading}>{selectedLesson?.title ?? 'Guided Lessons'}</h1>
-          <p>{selectedLesson?.objective ?? 'Ask a question, test it in the lab, and record what the model shows.'}</p>
+          <p>{selectedLesson?.objective ?? 'Conduct a structured scientific investigation. Ask a question, test it in the lab, and record what the model shows.'}</p>
         </div>
         {selectedLesson ? <LessonIllustration id={selectedLesson.id} /> :
           <p>{lessons.filter((item) => progress[item.id]?.completed).length} of {lessons.length} completed</p>}
@@ -212,11 +225,10 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
         <div className="lesson-body" ref={body} key={`${id}-${state.step}`}>
           {state.step === 0 && <>
             <h3 tabIndex={-1}>{lesson.question}</h3>
-            <LessonText text={lesson.background} />
-            <details><summary>Scientific references</summary>
-              {lesson.references.length ? <ul>{lesson.references.map((reference) =>
-                <li key={reference.url}><a href={reference.url}>{reference.title}</a></li>)}</ul>
-                : <p>[Research placeholder] Add independently verified scientific references here.</p>}
+            <CitedParagraph text={lesson.background} />
+            <details><summary>Scientific References</summary>
+              <ScientificReferences ids={citationIds(lesson.background, lesson.takeaways,
+                id === 'layers' ? layersResearch.limitations : '')} />
             </details>
           </>}
           {state.step === 1 && <>
@@ -251,19 +263,20 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
               <button type="button" onClick={() => onSimulate(lesson, 'baseline')}>Run reference in simulator</button>
               <button type="button" onClick={() => onSimulate(lesson, 'intervention')}>Run test in simulator</button>
               <button type="button" disabled={pending} onClick={() => onRepeat(lesson)}>Run paired trials</button>
-              <button type="button" onClick={() => onCompare(id)}>Open lesson scenarios in Compare</button>
+
             </div>
+            {compareAction}
             <p>{state.repeated ? 'Paired trials recorded.' : `${Object.keys(state.results).length} of 2 simulator conditions recorded.`}</p>
           </>}
           {state.step === 3 && <>
             <h3 tabIndex={-1}>Record what happened</h3>
             {Object.keys(state.results).length > 0 && <ResultTable title="Simulator runs" results={state.results} normalized={normalized} />}
             {state.repeated && <ResultTable title="Mean outcomes across trials" results={state.repeated} normalized={normalized} repeated />}
-            {id === 'flatten' && state.repeated && <p>Use the active-infections curves in Experiment Lab to inspect peak timing across trials.</p>}
+            {id === 'flatten' && state.repeated && <p>In Experiment Lab, find the simulated day when the mean active-infections curve reaches its peak. The daily percentile bands show variation in active infections on each day.</p>}
             <RecordedResultNotes lesson={lesson} results={state.results} repeated={state.repeated} />
             <ReferenceExamples lesson={lesson} />
             <p>{lessonCopy.uncertainty}</p>
-            {state.compareIds && <div><button type="button" onClick={() => onCompare(id)}>Open lesson scenarios in Compare</button></div>}
+            {compareAction}
             <label>Observations<textarea rows={3} maxLength={4000} value={state.observations}
               onChange={(event) => update({ observations: event.currentTarget.value })} /></label>
           </>}
@@ -276,10 +289,11 @@ export function LearnWorkspace({ selectedId, progress, onProgress, onSimulate, o
             <label>Your reflection<textarea rows={4} maxLength={4000} value={state.reflection}
               onChange={(event) => update({ reflection: event.currentTarget.value })} /></label>
             {id === 'layers' && <details><summary>Real-world considerations and limitations</summary>
-              <p>{layersResearch.limitations}</p>
+              <CitedParagraph text={layersResearch.limitations} />
             </details>}
-            <details><summary>Key takeaways</summary><LessonText text={lesson.takeaways} /></details>
+            <details><summary>Key takeaways</summary><CitedParagraph text={lesson.takeaways} /></details>
           </>}
+          {nextRequirement && <p className="lesson-requirement">{nextRequirement}</p>}
           <div className="lesson-actions">
             {state.step > 0 && <button type="button" onClick={() => onProgress(id, visitStep(state, state.step - 1))}>Back</button>}
             <button type="button" className="primary" disabled={!canAdvance(state) || (state.step === 4 && state.completed)}

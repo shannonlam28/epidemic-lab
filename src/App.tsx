@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { captureScenario, deleteScenario, MAX_NAME_LENGTH, readScenarios, storeScenario, type Scenario, type ScenarioRole } from './scenarios/scenarios'
+import { captureScenario, deleteScenario, MAX_NAME_LENGTH, inspectScenarios, recoverScenarios, SCENARIO_STORAGE_KEY, storeScenario, type Scenario, type ScenarioRole } from './scenarios/scenarios'
 import { LearnWorkspace } from './learn/LearnWorkspace'
 import { lessonConfig, lessonExperiment, type GuidedRequest, type Lesson, type LessonRole } from './learn/content'
 import { initialLessonProgress, lessonCompareIds, loadProgressSession, persistProgressSession, resetProgressSession, type LessonProgress, type ProgressSession } from './learn/progress'
@@ -26,11 +26,12 @@ const defaults: SimulationConfig = {
   seed: 42,
 }
 
-function savedRuns(): { scenarios: readonly Scenario[]; message: string; error: boolean } {
+function savedRuns(): { scenarios: readonly Scenario[]; damagedRaw: string | null; unavailable: boolean; message: string; error: boolean } {
   try {
-    return { scenarios: readScenarios(window.localStorage), message: '', error: false }
+    const { scenarios, raw, damaged } = inspectScenarios(window.localStorage)
+    return { scenarios, damagedRaw: damaged ? raw : null, unavailable: false, message: '', error: false }
   } catch {
-    return { scenarios: [], message: 'Saved scenarios could not be read from this browser.', error: true }
+    return { scenarios: [], damagedRaw: null, unavailable: true, message: '', error: false }
   }
 }
 
@@ -76,6 +77,14 @@ export function App() {
   const [setup, setSetup] = useState(defaults)
   const [seedText, setSeedText] = useState(String(defaults.seed))
   const [library, setLibrary] = useState(savedRuns)
+  useEffect(() => {
+    function refresh(event: StorageEvent) {
+      if (event.key === SCENARIO_STORAGE_KEY || event.key === null) setLibrary(savedRuns())
+    }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  const scenarioWritesBlocked = library.damagedRaw !== null || library.unavailable
   const [selection, setSelection] = useState<Partial<Record<ScenarioRole, string>>>({})
   const [scenarioName, setScenarioName] = useState('')
   const [scenarioRole, setScenarioRole] = useState<ScenarioRole>('baseline')
@@ -156,11 +165,41 @@ export function App() {
   const selectedIntervention = selectedRun('intervention')
   const intervention = selectedIntervention?.id === baseline?.id ? undefined : selectedIntervention
 
+  function recoverScenarioLibrary() {
+    if (library.damagedRaw === null || !window.confirm(
+      `Recover the scenario library? This keeps ${library.scenarios.length} readable scenarios and permanently removes unreadable data from this browser.`,
+    )) return
+    try {
+      recoverScenarios(window.localStorage, library.damagedRaw)
+      setLibrary({ ...savedRuns(), message: 'Scenario library recovered.' })
+    } catch (error) {
+      setLibrary({ ...savedRuns(), error: true, message: error instanceof DOMException
+        ? 'Could not recover scenarios. Browser storage may be full or unavailable.'
+        : error instanceof Error ? error.message : 'Could not recover scenarios.' })
+    }
+  }
+
+  const scenarioRecovery = scenarioWritesBlocked && <div className="scenario-recovery">
+    {library.unavailable ? <>
+      <p role="alert">Browser storage is unavailable. Check your browser settings and retry access.</p>
+      <button type="button" onClick={() => setLibrary(savedRuns())}>Retry scenario storage</button>
+    </> : <>
+      <p role="alert">Some saved scenarios could not be read. You can use the {library.scenarios.length} readable scenarios.
+        Recover the library to save or delete scenarios again.</p>
+      <button type="button" onClick={recoverScenarioLibrary}>Recover saved scenarios</button>
+    </>}
+  </div>
+
+  const lessonPair = lessonCompareIds(lessonProgress.progress, route.detail)
+  const lessonCompareReady = !!lessonPair?.baseline && !!lessonPair.intervention &&
+    library.scenarios.some((item) => item.id === lessonPair.baseline && item.role === 'baseline') &&
+    library.scenarios.some((item) => item.id === lessonPair.intervention && item.role === 'intervention')
+
   function saveCompletedRun() {
     try {
       const scenario = captureScenario(crypto.randomUUID(), scenarioName, scenarioRole, setup, { ended, history, metrics })
       const scenarios = storeScenario(window.localStorage, scenario)
-      setLibrary({ scenarios, message: `Saved “${scenario.name}” as ${scenario.role}.`, error: false })
+      setLibrary({ ...library, scenarios, message: `Saved “${scenario.name}” as ${scenario.role}.`, error: false })
       setSelection({ ...selection, [scenarioRole]: scenario.id })
       if (guidedRun?.recorded && scenario.role === guidedRun.role) {
         changeLesson(guidedRun.lesson.id, (state) => ({
@@ -170,8 +209,10 @@ export function App() {
       setScenarioName('')
       setScenarioRole('intervention')
     } catch (error) {
-      const message = error instanceof Error && error.name === 'Error' ? error.message : 'Could not save this run in this browser.'
-      setLibrary({ ...library, message, error: true })
+      const message = error instanceof DOMException && error.name === 'QuotaExceededError'
+        ? 'Browser storage is full. Delete an unused scenario or experiment, then try saving again.'
+        : error instanceof Error && error.name === 'Error' ? error.message : 'Could not save this run in this browser.'
+      setLibrary({ ...savedRuns(), message, error: true })
     }
   }
 
@@ -186,13 +227,13 @@ export function App() {
   function removeSavedRun(scenario: Scenario) {
     try {
       const scenarios = deleteScenario(window.localStorage, scenario.id)
-      setLibrary({ scenarios, message: `Deleted “${scenario.name}”.`, error: false })
+      setLibrary({ ...library, scenarios, message: `Deleted “${scenario.name}”.`, error: false })
       setSelection({
         baseline: baseline?.id === scenario.id ? '' : selection.baseline,
         intervention: intervention?.id === scenario.id ? '' : selection.intervention,
       })
     } catch {
-      setLibrary({ ...library, message: 'Could not delete this scenario from browser storage.', error: true })
+      setLibrary({ ...savedRuns(), message: 'Could not delete this scenario from browser storage.', error: true })
     }
   }
 
@@ -225,7 +266,7 @@ export function App() {
         {route.page === 'workspace' && <>
         <header className="page-intro workspace-intro">
           <h1>Simulator</h1>
-          <p>Watch an outbreak unfold as individuals move, meet, and recover.</p>
+          <p>Epidemic Lab is an interactive educational tool for exploring infectious disease transmission and public health interventions. Start in Simulator to explore one outbreak as individuals move, meet, and recover.</p>
           <a href={routeHref('learn')}>Try a guided experiment</a>
         </header>
 
@@ -238,6 +279,11 @@ export function App() {
             <button type="button" onClick={() => { setRunning(false); setGuidedRun(null) }}>Exit guided run</button>
           </div>
         </div>}
+        <details className="simulator-orientation">
+          <summary>What is SIR?</summary>
+          <p><strong>Susceptible</strong> individuals can become infected. <strong>Infectious</strong> individuals can transmit infection.
+            {' '}<strong>Recovered</strong> individuals are no longer infectious and remain immune for the simulation.</p>
+        </details>
         <div className="lab-grid">
           <section className="panel field-instrument" aria-labelledby="field-title">
             <div className="panel-heading">
@@ -331,6 +377,7 @@ export function App() {
             <h2 id="save-run-title">Save a scenario</h2>
             <p>{ended ? 'Save this completed outbreak to compare it with another run.' : 'Finish an outbreak to save its settings and results.'}</p>
           </div>
+          {scenarioRecovery}
           {ended && <form className="scenario-save-form" onSubmit={(event) => {
             event.preventDefault()
             saveCompletedRun()
@@ -341,7 +388,7 @@ export function App() {
               onChange={(event) => setScenarioRole(event.currentTarget.value === 'baseline' ? 'baseline' : 'intervention')}>
               <option value="baseline">Baseline</option><option value="intervention">Intervention</option>
             </select></label>
-            <button className="primary" type="submit" disabled={!scenarioName.trim() || !seedValid}>Save scenario</button>
+            <button className="primary" type="submit" disabled={!scenarioName.trim() || !seedValid || scenarioWritesBlocked}>Save scenario</button>
           </form>}
           {library.message && <p role={library.error ? 'alert' : 'status'} className={library.error ? 'scenario-error' : 'scenario-message'}>
             {library.message} {!library.error && <a href={routeHref('compare', guidedRun?.lesson.id)}>View scenarios</a>}
@@ -354,7 +401,7 @@ export function App() {
           <CompareWorkspace scenarios={library.scenarios} baseline={baseline} intervention={intervention}
             onSelect={(role, id) => setSelection({ ...selection, [role]: id })}
             onLoad={loadSavedRun} onDelete={removeSavedRun} message={library.message} error={library.error}
-            lessonId={route.detail} />
+            lessonId={route.detail} writesBlocked={scenarioWritesBlocked} recovery={scenarioRecovery} />
         </Suspense>}
 
         <div hidden={route.page !== 'experiment'}>
@@ -365,7 +412,7 @@ export function App() {
         </div>
 
         {route.page === 'learn' && <LearnWorkspace selectedId={route.detail} progress={lessonProgress.progress}
-          storageError={lessonProgress.error} storageBlocked={lessonProgress.blocked} onResetProgress={resetUnreadableProgress}
+          compareReady={lessonCompareReady} storageError={lessonProgress.error} storageBlocked={lessonProgress.blocked} onResetProgress={resetUnreadableProgress}
           onProgress={(id, progress) => changeLesson(id, () => progress)}
           onSimulate={guidedSimulation} onRepeat={guidedExperiment} pending={!!guidedRequest}
           onCompare={(id) => { window.location.hash = routeHref('compare', id) }} />}

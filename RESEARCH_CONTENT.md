@@ -56,7 +56,7 @@ If a conclusion depends on a specific run, record the configuration, seed or mas
 
 ## Guided Lessons
 
-Scientific writing is complete for all six lessons. Scientific citation lists are pending. The simulation evidence below is reproducible classroom output. It does not supply external citations.
+Scientific writing is complete for all six lessons. Scientific citations are complete. The simulation evidence below is reproducible classroom output. It does not supply external citations.
 
 ### Reference experiment protocol
 
@@ -80,11 +80,11 @@ The table specifies the full condition configuration. An arrow gives Reference �
 
 **`flatten.background`**
 
-Reducing contact between individuals decreases opportunities for infectious individuals to transmit a pathogen to susceptible individuals. This can help *flatten the curve* by slowing transmission and reducing the number of people infected simultaneously. Flattening the epidemic curve can reduce the risk of overwhelming healthcare systems while providing additional time to prepare resources and medical supplies.
+Reducing contact between individuals limits opportunities for transmission, which can help *flatten the curve* and ease pressure on health services.[[1]](#ref-1) Brauner and colleagues estimated changes in COVID-19 transmission associated with government measures that limited contacts.[[2]](#ref-2) Talic and colleagues found an association between physical distancing and reduced COVID-19 incidence, with substantial variation across studies.[[12]](#ref-12)
 
 **`flatten.takeaways`**
 
-Flattening the curve can lower and delay the peak of an outbreak, even when transmission continues over a longer period. A longer outbreak does not necessarily indicate that an intervention was unsuccessful. Both cumulative infections and peak simultaneous infections are important measures of public health impact.
+Flattening the curve can lower or delay the outbreak peak.[[1]](#ref-1) A lower peak can ease pressure on healthcare services. Whether demand stays within capacity depends on the resources available. Outbreak duration can vary, so compare it alongside cumulative infections and peak simultaneous infections.
 
 **Verified reference experiment**
 
@@ -96,21 +96,19 @@ Flattening the curve can lower and delay the peak of an outbreak, even when tran
 
 Reduced contact opportunities lowered the outbreak peak and cumulative infections while prolonging average outbreak duration. A lower peak can reduce potential healthcare pressure. Healthcare capacity is outside this model.
 
-**`flatten.references` · Pending scientific citations**
+**`flatten.references`**
 
-| Verified title | Verified URL | Claim supported or citation placement |
-| --- | --- | --- |
-| | | |
+[[1]](#ref-1), [[2]](#ref-2) contact reduction, epidemic peaks, and capacity context; [[12]](#ref-12) distancing and COVID-19 incidence.
 
 ### The Power of Immunity · `immunity`
 
 **`immunity.background`**
 
-Increasing vaccination coverage can reduce the effective susceptibility of a population, limiting opportunities for disease transmission. Vaccination coverage describes the proportion of individuals vaccinated, whereas vaccine effectiveness describes the degree of protection against a specified outcome. When enough individuals develop sufficient immunity to interrupt sustained transmission, a population can achieve *herd immunity*. Vaccination can also provide indirect protection to unvaccinated individuals before this threshold is reached by reducing their likelihood of encountering infectious individuals.
+Vaccination coverage is the proportion of a target population that has been vaccinated.[[4]](#ref-4) Real-world vaccine effectiveness measures how much vaccination reduces the risk of a specified outcome under real-world conditions.[[5]](#ref-5) With enough immunity, sustained transmission can become difficult. This is one meaning of *herd immunity*. Unvaccinated people can benefit indirectly through reduced exposure even before that threshold is reached.[[3]](#ref-3)
 
 **`immunity.takeaways`**
 
-The power of immunity extends beyond individual protection. Increasing vaccination coverage can reduce cumulative infections and peak simultaneous infections, even when vaccines provide incomplete protection. However, higher vaccination coverage does not necessarily guarantee herd immunity or prevent an outbreak entirely. Population-level protection depends on vaccine effectiveness, pathogen characteristics, and population interactions.
+Vaccination coverage and population immunity describe different things. Protection depends on vaccine effectiveness, the pathogen, and how people mix.[[3]](#ref-3)[[5]](#ref-5)[[9]](#ref-9) Epidemic Lab represents vaccine protection as a reduction in infection probability per eligible encounter. The lesson compares two coverage levels and cannot establish a herd immunity threshold.
 
 **Verified reference experiment**
 
@@ -123,21 +121,19 @@ The power of immunity extends beyond individual protection. Increasing vaccinati
 
 Increasing vaccination coverage reduced outbreak intensity and cumulative infections. Coverage measures who receives vaccination, while population immunity depends on how much protection people have. This experiment does not establish a herd immunity threshold or directly quantify indirect protection among unvaccinated individuals.
 
-**`immunity.references` · Pending scientific citations**
+**`immunity.references`**
 
-| Verified title | Verified URL | Claim supported or citation placement |
-| --- | --- | --- |
-| | | |
+[[3]](#ref-3) herd immunity and indirect protection; [[4]](#ref-4) coverage; [[5]](#ref-5) effectiveness; [[9]](#ref-9) population mixing.
 
 ### Race Against Time · `timing`
 
 **`timing.background`**
 
-Controlling an infectious disease outbreak is often a *race against time*. Isolation reduces transmission by separating infectious individuals from others. Earlier detection and isolation can prevent transmission opportunities that would otherwise occur before isolation begins. Isolation differs from quarantine, which restricts the movement of individuals who have been exposed but are not known to be infected.
+Controlling an outbreak can be a *race against time*. Isolation separates infectious individuals from others. Quarantine restricts the movement of people who have been exposed and are not known to be infected.[[1]](#ref-1) Early isolation can prevent some opportunities for onward transmission. Its impact depends in part on how much transmission occurs before symptoms or detection.[[6]](#ref-6)
 
 **`timing.takeaways`**
 
-Timing matters in outbreak control. Earlier isolation can interrupt chains of transmission before they expand throughout a population. However, this race against time is complicated by presymptomatic and asymptomatic transmission, access to testing, adherence, and practical barriers such as employment responsibilities.
+Some transmission can occur before symptoms or without symptoms, limiting what symptom-based detection can prevent.[[6]](#ref-6) UK survey data linked lower adherence to financial hardship and working in a key sector.[[7]](#ref-7) In Epidemic Lab, the isolation delay starts at infection. Changing the delay changes contact opportunities while the infectious period stays fixed.
 
 **Verified reference experiment**
 
@@ -150,21 +146,19 @@ Timing matters in outbreak control. Earlier isolation can interrupt chains of tr
 
 Earlier isolation reduces opportunities for onward transmission without shortening an individual’s infectious period.
 
-**`timing.references` · Pending scientific citations**
+**`timing.references`**
 
-| Verified title | Verified URL | Claim supported or citation placement |
-| --- | --- | --- |
-| | | |
+[[1]](#ref-1) isolation and quarantine; [[6]](#ref-6) timing and presymptomatic or asymptomatic transmission; [[7]](#ref-7) adherence and employment barriers.
 
 ### The Crowded Community · `crowding`
 
 **`crowding.background`**
 
-In a *crowded community*, higher population density can increase opportunities for infectious encounters, particularly when more individuals occupy the same physical space. However, transmission also depends on contact patterns, pathogen characteristics, environmental conditions, and socioeconomic factors. Comparing percentages rather than absolute infection counts allows researchers to evaluate the proportional impact of an outbreak across populations of different sizes.
+In a *crowded community*, higher density can create more opportunities for infectious encounters, but the relationship between density and contact rate can vary and need not be linear.[[8]](#ref-8) Transmission also depends on who mixes with whom and the setting in which contacts occur.[[9]](#ref-9) Comparing percentages lets us evaluate proportional outbreak impact across populations of different sizes.
 
 **`crowding.takeaways`**
 
-Crowded communities may experience faster transmission and a greater proportion of individuals infected simultaneously. However, population density alone does not determine outbreak severity. Shared infrastructure, ventilation, housing conditions, and socioeconomic disparities also influence how diseases spread within communities.
+Population density alone does not determine outbreak severity. Contact patterns can differ between communities of similar density.[[8]](#ref-8)[[9]](#ref-9) Household crowding is a housing condition associated with health risks, including some infectious diseases.[[10]](#ref-10) In this experiment, compare the proportion affected in each population.
 
 **Verified reference experiment**
 
@@ -176,21 +170,19 @@ Crowded communities may experience faster transmission and a greater proportion 
 
 In this fixed simulation field, the denser condition had a higher share ever infected, a higher peak infectious share, and a shorter outbreak. Compare shares within each population. Real-world contact rates also depend on how people interact.
 
-**`crowding.references` · Pending scientific citations**
+**`crowding.references`**
 
-| Verified title | Verified URL | Claim supported or citation placement |
-| --- | --- | --- |
-| | | |
+[[8]](#ref-8) density and contact rates; [[9]](#ref-9) mixing and setting; [[10]](#ref-10) household crowding and housing-related risks.
 
 ### The Role of Chance · `chance`
 
 **`chance.background`**
 
-Chance plays an important role in infectious disease transmission. Outbreaks with identical epidemiological parameters can produce different outcomes due to *stochasticity*, or randomness. Unlike deterministic models, stochastic models incorporate random events into their processes. Repeated simulation trials allow researchers to examine the distribution of possible outcomes rather than relying on a single realization.
+Outbreaks with identical epidemiological parameters can have different outcomes due to *stochasticity*, or randomness.[[9]](#ref-9)[[11]](#ref-11) Stochastic models use random draws for events such as transmission. Repeated trials show a distribution of possible outcomes under a fixed configuration.[[11]](#ref-11)
 
 **`chance.takeaways`**
 
-The role of chance is particularly important during the early stages of an outbreak, when random events can determine whether transmission expands or dies out. Multiple simulation trials provide a more informative picture of expected outcomes and variability. Identical parameters and random seeds reproduce results in Epidemic Lab, while different seeds allow researchers to explore alternative outbreak trajectories.
+Chance can be especially important early in an outbreak, when transmission may expand or die out.[[9]](#ref-9) In Epidemic Lab, the same settings and seed reproduce the same sequence of random events. Different seeds explore alternative trajectories within the same stochastic model.
 
 **Verified Experiment A — Reproducibility (supplementary example)**
 
@@ -220,21 +212,19 @@ All paired outcomes matched. This demonstrates seeded reproducibility. The sprea
 
 Across seeds, outcomes ranged from no secondary transmission to 141 cumulative infections. Identical outcomes within each pair demonstrate seeded reproducibility, while the spread across pairs demonstrates stochasticity. Both initial infectious cases and transmission probability differ from Experiment A.
 
-**`chance.references` · Pending scientific citations**
+**`chance.references`**
 
-| Verified title | Verified URL | Claim supported or citation placement |
-| --- | --- | --- |
-| | | |
+[[9]](#ref-9), [[11]](#ref-11) stochastic modeling and trial variability; [[9]](#ref-9) early stochastic effects.
 
 ### Layers of Protection · `layers`
 
 **`layers.background`**
 
-Public health interventions can provide multiple *layers of protection* by targeting different aspects of disease transmission. Vaccination can reduce susceptibility to infection, masking can reduce exposure to infectious respiratory particles, social distancing reduces opportunities for infectious encounters, and isolation separates infectious individuals from others. Combining these strategies can provide additional protection when individual measures are insufficient.
+Public health measures can provide multiple *layers of protection* by targeting different opportunities for transmission.[[1]](#ref-1) Vaccination can reduce susceptibility to infection.[[5]](#ref-5) Masks can reduce exposure to infectious respiratory particles, distancing can reduce opportunities for contact, and isolation separates infectious individuals from others.[[1]](#ref-1)[[6]](#ref-6) Studies of COVID-19 measures have estimated changes in transmission associated with different interventions.[[2]](#ref-2) A systematic review found associations between masking or distancing and reduced COVID-19 incidence, with substantial variation across studies.[[12]](#ref-12)
 
 **`layers.takeaways`**
 
-Multiple layers of protection can reduce disease transmission by targeting different opportunities for infection. However, their combined effectiveness depends on the pathogen, intervention characteristics, population behavior, and implementation conditions.
+The benefit of layering interventions depends on the pathogen, the measures used, and how they are implemented.[[1]](#ref-1)[[2]](#ref-2)[[12]](#ref-12) This experiment estimates the incremental effect of adding masking under one fixed distancing policy. It does not establish synergy.
 
 **Verified reference experiment**
 
@@ -249,13 +239,11 @@ Adding masking to social distancing reduced the average number of cumulative inf
 
 **Real-world considerations and limitations**
 
-Implementing multiple interventions simultaneously can introduce resource constraints, coordination challenges, public resistance, and inequities in access and adherence. Epidemic Lab simplifies these complexities by representing interventions through fixed numerical parameters. Its results illustrate general transmission principles rather than predict the effectiveness of interventions against a specific disease.
+Layered measures require planning and coordination.[[1]](#ref-1) Financial hardship and work obligations can make isolation harder to follow.[[7]](#ref-7) Epidemic Lab represents interventions with fixed numerical parameters. Its results illustrate transmission principles rather than predict the effectiveness of interventions against a specific disease.
 
-**`layers.references` · Pending scientific citations**
+**`layers.references`**
 
-| Verified title | Verified URL | Claim supported or citation placement |
-| --- | --- | --- |
-| | | |
+[[1]](#ref-1) layered measures; [[2]](#ref-2), [[12]](#ref-12) intervention evidence; [[5]](#ref-5) vaccine protection; [[6]](#ref-6) isolation; [[7]](#ref-7) adherence barriers.
 
 **Optional for all six lessons:** LN-1 follow-up reflection prompts.
 
@@ -280,3 +268,67 @@ Implementing multiple interventions simultaneously can introduce resource constr
 ## Integration notes
 
 <!-- Record any terminology choices, citation placement notes, source permissions, or content still awaiting verification. -->
+
+## Scientific bibliography
+
+<a id="ref-1"></a>
+
+1. Qualls N, et al. (2017). [Community Mitigation Guidelines to Prevent Pandemic Influenza — United States, 2017](https://www.cdc.gov/mmwr/volumes/66/rr/rr6601a1.htm). *MMWR Recommendations and Reports, 66(1), 1–34*.
+
+<a id="ref-2"></a>
+
+2. Brauner JM, et al. (2021). [Inferring the effectiveness of government interventions against COVID-19](https://doi.org/10.1126/science.abd9338). *Science, 371(6531), eabd9338*.
+
+<a id="ref-3"></a>
+
+3. Fine P, Eames K, Heymann DL. (2011). [“Herd immunity”: a rough guide](https://doi.org/10.1093/cid/cir007). *Clinical Infectious Diseases, 52(7), 911–916*.
+
+<a id="ref-4"></a>
+
+4. World Health Organization (2026). [Immunization coverage](https://www.who.int/news-room/fact-sheets/detail/immunization-coverage/). *WHO fact sheet, updated 15 July 2026*.
+
+<a id="ref-5"></a>
+
+5. World Health Organization (2025). [Vaccine efficacy, effectiveness and protection](https://www.who.int/news-room/feature-stories/detail/vaccine-efficacy-effectiveness-and-protection). *WHO Vaccines Explained*.
+
+<a id="ref-6"></a>
+
+6. Fraser C, Riley S, Anderson RM, Ferguson NM. (2004). [Factors that make an infectious disease outbreak controllable](https://doi.org/10.1073/pnas.0307506101). *Proceedings of the National Academy of Sciences, 101(16), 6146–6151*.
+
+<a id="ref-7"></a>
+
+7. Smith LE, et al. (2021). [Adherence to the test, trace, and isolate system in the UK: results from 37 nationally representative surveys](https://doi.org/10.1136/bmj.n608). *BMJ, 372, n608*.
+
+<a id="ref-8"></a>
+
+8. Hu H, Nigmatulina K, Eckhoff P. (2013). [The scaling of contact rates with population density for the infectious disease models](https://doi.org/10.1016/j.mbs.2013.04.013). *Mathematical Biosciences, 244(2), 125–134*.
+
+<a id="ref-9"></a>
+
+9. Grassly NC, Fraser C. (2008). [Mathematical models of infectious disease transmission](https://pmc.ncbi.nlm.nih.gov/articles/PMC7097581/). *Nature Reviews Microbiology, 6, 477–487*.
+
+<a id="ref-10"></a>
+
+10. World Health Organization (2018). [Household crowding](https://www.ncbi.nlm.nih.gov/books/NBK535289/). *WHO Housing and Health Guidelines, chapter 3*.
+
+<a id="ref-11"></a>
+
+11. Britton T. (2010). [Stochastic epidemic models: a survey](https://doi.org/10.1016/j.mbs.2010.01.006). *Mathematical Biosciences, 225(1), 24–35*.
+
+<a id="ref-12"></a>
+
+12. Talic S, et al. (2021). [Effectiveness of public health measures in reducing the incidence of covid-19, SARS-CoV-2 transmission, and covid-19 mortality: systematic review and meta-analysis](https://doi.org/10.1136/bmj-2021-068302). *BMJ, 375, e068302*.
+
+<a id="ref-13"></a>
+
+13. Kermack WO, McKendrick AG. (1927). [A contribution to the mathematical theory of epidemics](https://doi.org/10.1098/rspa.1927.0118). *Proceedings of the Royal Society A, 115(772), 700–721*.
+
+<a id="ref-14"></a>
+
+14. Centers for Disease Control and Prevention (2025). [Infectious disease transmission models](https://www.cdc.gov/cfa-modeling-and-forecasting/about/explainer-transmission-models.html). *Center for Forecasting and Outbreak Analytics*.
+
+<a id="ref-15"></a>
+
+15. Steinhöfel KK, Heslop D, MacIntyre CR. (2025). [Agent-Based Models of Virus Infection](https://doi.org/10.1007/s40588-024-00238-5). *Current Clinical Microbiology Reports, 12, Article 2*.
+
+The Science uses [[13]](#ref-13) historical modeling; [[14]](#ref-14) SIR and agent-based models; [[9]](#ref-9), [[11]](#ref-11) stochastic models; [[15]](#ref-15) agent-based uses and limitations; [[5]](#ref-5), [[6]](#ref-6) intervention context.

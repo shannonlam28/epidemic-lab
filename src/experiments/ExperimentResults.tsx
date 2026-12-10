@@ -1,3 +1,4 @@
+import { ScrollableTable } from '../ScrollableTable'
 import { OutcomeSummary } from '../OutcomeSummary'
 import { lazy, Suspense, useMemo } from 'react'
 import type { ExperimentResult } from './runner'
@@ -42,7 +43,7 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
           const suffix = unit === '%' ? '%' : ' people'
           return { label, baseline: display(a, suffix), intervention: display(b, suffix) }
         })} />
-        <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Experiment statistics">
+        <ScrollableTable label="Experiment statistics">
           <table>
             <thead><tr><th scope="col">Outcome</th><th scope="col">Baseline</th><th scope="col">Intervention</th>
               <th scope="col">Difference</th><th scope="col">Relative change</th></tr></thead>
@@ -58,7 +59,7 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
               <tr><th scope="row">Incomplete at follow-up</th><td>{a.incomplete}</td><td>{b.incomplete}</td><td>—</td><td>—</td></tr>
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <p>Differences are intervention minus baseline. “pp” means percentage points. Relative changes require a nonzero baseline.
           For unequal populations, comparisons use percentages of each population. Incomplete trials omit relative duration change.</p>
         <p>{experimentEducation.duration}</p>
@@ -66,16 +67,16 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
         <details className="experiment-metric-help">
           <summary>Distribution details and paired trial differences</summary>
           <p>Cumulative infections{incomplete ? ` observed through day ${maxDays}` : ''}{samePopulation ? ' (people)' : ' (% of population)'}</p>
-          <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Cumulative infection distribution">
+          <ScrollableTable label="Cumulative infection distribution">
             <table><thead><tr><th scope="col">Statistic</th><th scope="col">Baseline</th><th scope="col">Intervention</th></tr></thead>
               <tbody>{distributionRows.map(([label, key]) => <tr key={key}><th scope="row">{label}</th>
                 <td>{display((samePopulation ? a.cumulative : a.cumulativePercent)[key])}</td>
                 <td>{display((samePopulation ? b.cumulative : b.cumulativePercent)[key])}</td></tr>)}</tbody>
             </table>
-          </div>
+          </ScrollableTable>
           <p>Paired differences subtract the baseline result from the intervention result for each matching trial seed. {experimentEducation.seed}</p>
           {!samePopulation && <p>Use percentage points to compare unequal populations. Raw count differences below are descriptive.</p>}
-          <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Paired trial differences">
+          <ScrollableTable label="Paired trial differences">
             <table><thead><tr><th scope="col">Paired difference</th><th scope="col">Mean</th><th scope="col">Median</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Cumulative infections</th><td>{display(paired.cumulative.mean, ' people', true)}</td>
@@ -84,7 +85,7 @@ export function ExperimentResults({ result }: { result: ExperimentResult }) {
                   <td>{display(paired.percentagePoints.median, ' pp', true)}</td></tr>
               </tbody>
             </table>
-          </div>
+          </ScrollableTable>
         </details>
         <details className="experiment-metric-help">
           <summary>How to read these statistics</summary>

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Simulation, STEPS_PER_DAY } from '../src/simulation/engine.ts'
 import { OutbreakTelemetry } from '../src/simulation/telemetry.ts'
 import { compareOutcomes, compareSettings, overlayCurves } from '../src/scenarios/comparison.ts'
-import { captureScenario, deleteScenario, readScenarios, SCENARIO_STORAGE_KEY, storeScenario } from '../src/scenarios/scenarios.ts'
+import { captureScenario, deleteScenario, inspectScenarios, readScenarios, recoverScenarios, SCENARIO_STORAGE_KEY, storeScenario } from '../src/scenarios/scenarios.ts'
 
 const setup = { population: 180, initialInfectious: 6, transmissionProbability: 0.4, infectiousDays: 6, seed: 42 }
 
@@ -22,6 +22,7 @@ function memoryStorage() {
   return {
     getItem: (key) => store.get(key) ?? null,
     setItem: (key, value) => store.set(key, value),
+    removeItem: (key) => store.delete(key),
   }
 }
 
@@ -103,4 +104,51 @@ test('parameter diff flags only fields actually changed, including the seed when
   assert.deepEqual(differences, [{ label: 'Distancing contact reduction', baseline: '0%', intervention: '30%', differs: true }])
   assert.deepEqual(compareSettings(baseline.settings, { ...baseline.settings, seed: 17 }).filter(({ differs }) => differs),
     [{ label: 'Random seed', baseline: '42', intervention: '17', differs: true }])
+})
+
+test('scenario recovery retains readable entries and leaves the original payload intact until recovery', () => {
+  const storage = memoryStorage()
+  const valid = completed({ ...setup, transmissionProbability: 0 })
+  const other = { ...valid, id: 'other' }
+  const raw = JSON.stringify([valid, null, { ...valid, curve: [] }, valid, other])
+  storage.setItem(SCENARIO_STORAGE_KEY, raw)
+
+  assert.deepEqual(inspectScenarios(storage), { raw, scenarios: [valid, other], damaged: true })
+  assert.throws(() => storeScenario(storage, { ...other, id: 'new' }), /could not be read/)
+  assert.throws(() => deleteScenario(storage, valid.id), /could not be read/)
+  assert.equal(storage.getItem(SCENARIO_STORAGE_KEY), raw)
+  assert.throws(() => recoverScenarios(storage, 'stale copy'), /changed/)
+  recoverScenarios(storage, raw)
+  assert.deepEqual(readScenarios(storage), [valid, other])
+})
+
+test('unreadable scenario data requires explicit reset and unavailable storage is not treated as empty', () => {
+  const storage = memoryStorage()
+  for (const raw of ['broken JSON', '{}', '']) {
+    storage.setItem(SCENARIO_STORAGE_KEY, raw)
+    assert.deepEqual(inspectScenarios(storage), { raw, scenarios: [], damaged: true })
+    assert.equal(storage.getItem(SCENARIO_STORAGE_KEY), raw)
+    recoverScenarios(storage, raw)
+    assert.equal(storage.getItem(SCENARIO_STORAGE_KEY), null)
+  }
+
+  storage.getItem = () => { throw new DOMException('Blocked', 'SecurityError') }
+  assert.throws(() => inspectScenarios(storage), { name: 'SecurityError' })
+  assert.throws(() => recoverScenarios(storage, 'broken JSON'), { name: 'SecurityError' })
+})
+
+test('scenario quota failures preserve existing saves and damaged data', () => {
+  const storage = memoryStorage()
+  const valid = completed({ ...setup, transmissionProbability: 0 })
+  const put = storage.setItem
+  storeScenario(storage, valid)
+  const healthy = storage.getItem(SCENARIO_STORAGE_KEY)
+  storage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  assert.throws(() => storeScenario(storage, { ...valid, id: 'new' }), { name: 'QuotaExceededError' })
+  assert.equal(storage.getItem(SCENARIO_STORAGE_KEY), healthy)
+
+  const damaged = JSON.stringify([valid, null])
+  put(SCENARIO_STORAGE_KEY, damaged)
+  assert.throws(() => recoverScenarios(storage, damaged), { name: 'QuotaExceededError' })
+  assert.equal(storage.getItem(SCENARIO_STORAGE_KEY), damaged)
 })

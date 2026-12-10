@@ -642,3 +642,44 @@ button:disabled, fieldset:disabled label, fieldset:disabled summary { color: var
 @media (max-width: 540px) {
   .outbreak-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.inline-citation {
+  display: inline-block;
+  margin-inline-start: .22em;
+  color: var(--accent);
+  font-size: .82em;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.scientific-references {
+  list-style: decimal;
+  padding-inline-start: 2rem;
+  margin-block: .65rem 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.scientific-references li + li { margin-top: .55rem; }
+.scientific-references li::marker { color: var(--accent); font-variant-numeric: tabular-nums; }
+.scientific-references a { color: var(--accent); text-decoration: underline; }
+
+.simulator-orientation { margin-bottom: .85rem; color: var(--muted); font-size: .9rem; }
+.simulator-orientation summary { width: fit-content; color: var(--accent); cursor: pointer; }
+.simulator-orientation p { margin-top: .45rem; max-width: 75ch; }
+.scenario-recovery { margin-block: .75rem; padding: .75rem; background: var(--sand); }
+.scenario-recovery button { margin-top: .45rem; }
+.lesson-requirement { color: var(--muted); font-size: .9rem; }
+p.table-scroll-hint { margin-block: .55rem 0; color: var(--muted); font-size: .78rem; }
+
+@media (max-width: 650px) {
+  .site-header nav a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: .4rem;
+  }
+}

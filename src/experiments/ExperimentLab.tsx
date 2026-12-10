@@ -1,3 +1,4 @@
+import { ScrollableTable } from '../ScrollableTable'
 import { useEffect, useRef, useState } from 'react'
 import { routeHref } from '../navigation/routes'
 import type { GuidedRequest } from '../learn/content'
@@ -72,14 +73,14 @@ function ParameterTable({ baseline, intervention, seed }: {
   return (
     <details className="experiment-parameters">
       <summary>Parameter differences · {changed.length ? changed.map(({ label }) => label).join(', ') : 'Identical configurations'}</summary>
-      <div className="comparison-table-scroll" tabIndex={0} role="region" aria-label="Experiment parameters">
+      <ScrollableTable label="Experiment parameters">
         <table><thead><tr><th scope="col">Parameter</th><th scope="col">Baseline</th><th scope="col">Intervention</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.label} className={row.differs ? 'changed-parameter' : undefined}>
             <th scope="row">{row.label}{row.differs && <span className="parameter-changed">Changed</span>}</th>
             <td>{row.baseline}</td><td>{row.intervention}</td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </ScrollableTable>
     </details>
   )
 }
@@ -249,7 +250,7 @@ export default function ExperimentLab({ defaults, current, scenarios, guidedRequ
       <div className="compare-heading page-intro">
         <div>
           <h1 id="experiment-title">Experiment Lab</h1>
-          <p>Repeat two outbreak configurations to see how results vary. Change one parameter to study its effect within the model.</p>
+          <p>Investigate variability and intervention effects across repeated trials. Change one parameter between configurations to study its effect within the model.</p>
         </div>
       </div>
       {guide && <div className="lesson-handoff">
